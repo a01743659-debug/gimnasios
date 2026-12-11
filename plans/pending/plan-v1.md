@@ -1,6 +1,6 @@
 # Plan v1 — App de rutinas para coaches
 
-Estado: APROBADO con Revisión 1 (ver al final)
+Estado: Revisión 1 aplicada (Fase 2 de /crear-app terminada); falta visto bueno para pasar a diseño
 Fecha: 2026-12-11
 
 ## 1. Qué es
