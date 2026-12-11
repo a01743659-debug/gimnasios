@@ -1,6 +1,6 @@
 # Plan v1 — App de rutinas para coaches
 
-Estado: PROPUESTA con decisiones resueltas (esperando aprobación)
+Estado: APROBADO con Revisión 1 (ver al final)
 Fecha: 2026-12-11
 
 ## 1. Qué es
@@ -230,3 +230,59 @@ Supabase y en el hosting elegido, e instrucciones para cambiar el entorno de est
 | C1–C9 | pendiente |
 | D1 | pendiente |
 | E1–E2 | pendiente |
+
+## Revisión 1 (2026-12-11) — tras la revisión adversarial
+
+Revisiones: [review-verificador.md](review-verificador.md) y [review-contrarian.md](review-contrarian.md)
+(dos familias de modelo, solo lectura). Brief: [review-brief.md](review-brief.md).
+
+### Fallas que encontraron (y el moderador verificó)
+1. **Correo:** el SMTP por defecto de Supabase solo envía a miembros de la organización, 2/h
+   (VERIFICADO, docs Supabase). Registro y recuperación de contraseña estaban rotos.
+2. **Autopromoción:** con un UPDATE "propio" en `profiles`, un alumno podía hacerse coach.
+3. **"Hoy" en UTC:** a las 19:00 en CDMX ya es mañana en UTC → rutina equivocada.
+4. **Borrado en cascada:** quitar un ejercicio de un día ya hecho borraba el historial.
+5. **Quitar alumno** no servía con un código de grupo fijo (volvía a entrar).
+6. **Caché de video:** la URL firmada cambia cada vez → el ahorro de descarga no ocurría.
+7. **Compresión de video** no se puede verificar sin teléfonos reales; era el paso más riesgoso y estaba después de A2.
+8. **Pausa a los 7 días y sin respaldos** en el plan gratis.
+9. **Escrituras fallidas en silencio** con mala señal en el gimnasio.
+
+### Decisiones del usuario
+| # | Pregunta | Respuesta |
+| --- | --- | --- |
+| D12 | Correo | Brevo (gratis) como SMTP para "recuperar contraseña"; sin confirmación de correo al registrarse |
+| D13 | Prueba de video | El usuario prueba en iPhone y Android reales con una página de prueba; si falla, subir sin comprimir con tope 15 MB / 30 s |
+| D14 | Pesos | Por serie: "Press de pecho 3×4 → Serie 1 __ kg · Serie 2 __ kg · Serie 3 __ kg" (reps prellenadas con el objetivo, editables) |
+| D15 | Planeador | Computadora primero (también funciona en celular); alumno en celular |
+| D16 | Respaldos | Repo privado en GitHub + tarea semanal: `pg_dump` y ping que evita la pausa |
+| — | Multi-equipo / head coach | Se mantiene (lo pidió el usuario dos veces); el contrarian sugería recortarlo — anotado |
+
+### Puntos técnicos fijados (L)
+| # | Fijado |
+| --- | --- |
+| L1 | Columnas `role/team_id/coach_id/group_code/active` de `profiles` solo cambian por funciones; el usuario solo puede editar `full_name`. El trigger de alta crea siempre `pending` (nunca lee rol de metadatos). |
+| L2 | Funciones auxiliares en esquema `private`; toda función SECURITY DEFINER con `search_path=''`, `REVOKE EXECUTE` de `public/anon` y validación de `auth.uid()`, rol, `active` y equipo dentro. |
+| L3 | `teams.timezone` (por defecto `America/Mexico_City`); "hoy" se calcula en la base con esa zona. |
+| L4 | Canje: solo usuarios `pending`; atómico; prefijo `E-` (staff) / `G-` (grupo); ≥8 caracteres sin O/0/I/1; máximo 5 intentos fallidos por hora por usuario. |
+| L5 | Alumno quitado = bloqueado con ese coach hasta que lo readmita. Coach desactivado → sus alumnos pasan a `pending` con mensaje. Las políticas leen `active` en la base (no del token). |
+| L6 | Inserciones del alumno validan: día de su coach y grupo, fecha ≤ hoy, ítem pertenece al día. |
+| L7 | Ítems de rutina con registros no se borran: se archivan (FK RESTRICT). `copy_week` rechaza destino con contenido. |
+| L8 | Video: tamaño leído de `storage.objects`, ruta versionada `<id>-<n>`, bucket con `file_size_limit` y tipos permitidos, tope 300 MB por coach. Video **opcional** por ejercicio. |
+| L9 | Caché de videos con clave sin el token y soporte de peticiones Range; si iOS la borra, se vuelve a descargar. |
+| L10 | Cada marca/peso muestra "guardado ✓" o "sin conexión — reintentar"; reintento automático al volver la señal. |
+| L11 | Primer administrador: comando SQL documentado en la guía. |
+| L12 | Pruebas de seguridad con tokens reales en Supabase local (incluye storage). E1 corre el linter de Supabase. |
+| L13 | Aviso al registrarse: "tu coach puede ver tu historial de entrenamiento"; opción de borrar cuenta (Perfil). |
+| L14 | Guía de despliegue incluye Site URL / Redirect URLs y `_redirects` para Cloudflare Pages. |
+| L15 | Esquema permite cualquier fecha; la interfaz muestra lunes a viernes (fin de semana = descanso). |
+
+### Orden revisado
+1. **B0** Página de prueba de compresión de video (sin base de datos) → el usuario la prueba en sus teléfonos. *Corre en paralelo.*
+2. **A1** Proyecto base · **A2** Esquema + seguridad (con L1–L8, L12 y la prueba de C9).
+3. **C1** Cuentas + canje · **C8** Equipo y admin.
+4. **C2** Banco de ejercicios (video opcional; usa el resultado de B0).
+5. **C3** Planeador (computadora primero) · **C4** Copiar día/semana.
+6. **C5** Mi rutina de hoy (con L10) · **C6** Pesos por serie + historial · **C7** Alumnos del coach · **C9** Historial visto por el coach.
+7. **D1** PWA instalable (con L9).
+8. **E1** Auditoría · **E2** Entrega: Supabase, Brevo, Cloudflare Pages, GitHub + respaldo semanal, cambio de entorno.
