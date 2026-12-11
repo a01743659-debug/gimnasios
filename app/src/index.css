@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: Inter, system-ui, sans-serif;
-  --font-display: "Space Grotesk", Inter, sans-serif;
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Space Grotesk", Inter, sans-serif;
   --color-ink: #0F172A;
   --color-muted: #475569;
   --color-line: #E2E8F0;
