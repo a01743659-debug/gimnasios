@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: "Space Grotesk", Inter, sans-serif;
+  --color-ink: #0F172A;
+  --color-muted: #475569;
+  --color-line: #E2E8F0;
+  --color-ground: #F6F7F9;
+  --color-brand: #C2410C;
+  --color-brand-dark: #9A3412;
+  --color-brand-soft: #FFF1E8;
+}
+
+html, body, #root { min-height: 100%; }
+body { margin: 0; background: var(--color-ground); color: var(--color-ink); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
