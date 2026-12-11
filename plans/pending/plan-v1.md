@@ -1,0 +1,225 @@
+# Plan v1 — App de rutinas para coaches
+
+Estado: PROPUESTA con decisiones resueltas (esperando aprobación)
+Fecha: 2026-12-11
+
+## 1. Qué es
+
+Web para celular (instalable en la pantalla de inicio) donde **varios coaches**, organizados
+en **equipos** (cada equipo con su head coach), arman
+cada semana las rutinas de sus 3 grupos y sus alumnos las siguen:
+
+- **Grupo A — clase:** van al gimnasio con el coach. Si el coach no está, siguen la sesión en el celular.
+- **Grupo B — gimnasio sin supervisión:** siempre siguen la rutina en la app.
+- **Grupo C — en casa:** rutinas sin aparatos de gimnasio.
+
+Todos los alumnos de un grupo (de un mismo coach) hacen la misma rutina ese día.
+Las rutinas cambian cada semana; la app no repite nada en automático.
+
+## 2. Funciones de la versión 1
+
+1. **Cuentas, equipos y códigos.** Registro con correo y contraseña. Roles:
+   - **Administrador (tú):** crea un equipo y genera el código de su **head coach**.
+   - **Head coach:** genera códigos de coach para su equipo (un uso, vencen en 7 días),
+     quita accesos de coach y ve la lista de alumnos de todo su equipo.
+   - **Coach:** tiene sus propios grupos A/B/C, banco de ejercicios, rutinas y alumnos.
+     Tiene **un código fijo por grupo** para compartir; puede regenerarlo (el viejo deja de servir).
+   - **Alumno:** escribe el código del grupo y queda unido a ese coach y grupo.
+   Los equipos no ven nada unos de otros.
+2. **Banco de ejercicios con video propio.** El coach registra cada ejercicio una vez:
+   nombre, cómo se mide, notas y un video grabado por él desde su celular (privado).
+3. **Planeador semanal.** El coach elige grupo y semana y arma lunes a viernes con
+   bloques (calentamiento, principal, etc.) y ejercicios del banco con series,
+   repeticiones / tiempo / distancia y descanso. Puede copiar un día o una semana anterior.
+4. **Mi rutina de hoy.** El alumno ve la sesión del día de su grupo, marca cada ejercicio,
+   anota (si quiere) el peso y las repeticiones de cada serie y ve su historial.
+5. **Vista del coach.** Lista de sus alumnos por grupo y quién completó la sesión de hoy.
+   Puede cambiar a un alumno de grupo o quitarlo.
+
+## 3. Pantallas
+
+**Sin sesión:** Entrar · Crear cuenta · Recuperar contraseña · Unirme con código
+(aparece tras crear la cuenta si todavía no tiene coach).
+
+**Alumno (barra inferior: Hoy · Historial · Perfil)**
+- **Hoy:** título del día (p. ej. "Inferior"), bloques y ejercicios con casilla.
+  Botón "Empezar sesión". En fin de semana: "Día de descanso" y vista previa del lunes.
+- **Ejercicio (detalle):** video, notas, objetivo (3×10, 60 s de descanso), filas por
+  serie para anotar peso/reps (opcional), "Última vez: 40 kg × 10".
+- **Historial:** sesiones completadas por fecha; por ejercicio, los pesos anteriores.
+- **Perfil:** nombre, grupo, coach, cerrar sesión.
+
+**Coach (barra inferior: Semana · Ejercicios · Alumnos · Perfil)**
+- **Semana:** selector de grupo A/B/C y de semana (◀ semana del 14 dic ▶); 5 tarjetas
+  L–V con su título y número de ejercicios. Acción: copiar semana anterior.
+- **Editar día:** título del día, bloques, añadir ejercicio desde el banco (buscador),
+  series/reps/tiempo/distancia/descanso/nota, ordenar, copiar de otro día.
+- **Ejercicios (banco):** lista con buscador; crear/editar; subir o cambiar video;
+  medidor de espacio usado.
+- **Alumnos:** pestañas A/B/C; cada alumno con ✓ si completó hoy; cambiar grupo; quitar.
+  Sección "Códigos de grupo": muestra el código fijo de A, B y C para copiar/compartir y
+  un botón "Regenerar" por grupo.
+- **Equipo (solo head coach):** coaches del equipo, "Generar código de coach", quitar acceso,
+  y lista de alumnos de todo el equipo (solo lectura).
+- **Perfil:** datos, cerrar sesión.
+
+**Administrador:** pantalla simple "Equipos": crear equipo → código de head coach.
+
+## 4. Datos (Supabase / Postgres)
+
+Todas las tablas con seguridad por filas (RLS): cada quien solo ve lo suyo.
+
+| Tabla | Campos principales | Notas |
+| --- | --- | --- |
+| `teams` | `id`, `name`, `created_at` | Un equipo por head coach |
+| `profiles` | `id` (= usuario), `full_name`, `role` (admin/head_coach/coach/student/pending), `team_id`, `coach_id`, `group_code` (A/B/C), `active`, `created_at` | Nace "pending" hasta canjear código. Quitar acceso = `active=false` |
+| `staff_invites` | `code`, `team_id`, `role` (head_coach/coach), `created_by`, `expires_at`, `used_by`, `used_at`, `revoked` | Un uso, 7 días |
+| `group_codes` | `coach_id`, `group_code`, `code` (único), `rotated_at` | Fijo por (coach, grupo), reutilizable; regenerar lo reemplaza |
+| `exercises` | `id`, `coach_id`, `name`, `measure` (peso_reps / reps / tiempo / distancia), `notes`, `video_path`, `video_bytes`, `archived` | Banco propio de cada coach. Archivar en vez de borrar |
+| `routine_days` | `id`, `coach_id`, `group_code`, `day` (fecha), `title`, `notes` | Único por (coach, grupo, fecha). La semana = agrupar por lunes |
+| `routine_blocks` | `id`, `routine_day_id`, `name`, `position` | Calentamiento, principal, etc. |
+| `routine_items` | `id`, `block_id`, `exercise_id`, `position`, `sets`, `reps` (texto, "8-10"), `duration_sec`, `distance_m`, `rest_sec`, `notes` | |
+| `workout_sessions` | `id`, `student_id`, `routine_day_id`, `started_at`, `completed_at` | Única por (alumno, día) |
+| `item_checks` | `session_id`, `routine_item_id`, `done_at` | Casillas marcadas |
+| `set_logs` | `id`, `session_id`, `routine_item_id`, `set_number`, `weight_kg`, `reps`, `duration_sec`, `distance_m` | Opcional; alimenta "Última vez" e historial |
+
+Funciones en la base: `redeem_code` (detecta si es código de equipo o de grupo), `create_team`,
+`create_staff_invite`, `rotate_group_code`, `copy_day`, `copy_week`,
+`today_status` (quién completó hoy).
+
+**Videos:** bucket privado `exercise-videos/<coach_id>/<exercise_id>.mp4`. El coach solo
+escribe en su carpeta; sus alumnos solo leen la de su coach (URL firmada temporal).
+
+## 5. Tecnología y por qué
+
+| Pieza | Elección | Por qué |
+| --- | --- | --- |
+| Interfaz | React + TypeScript + Vite | Rápido de construir; los tipos evitan errores |
+| Estilos | Tailwind CSS | Diseño consistente sin CSS a mano |
+| Instalable | vite-plugin-pwa | Se instala en la pantalla de inicio; guarda app y videos para no re-descargarlos |
+| Datos, login, videos | Supabase (tu proyecto, plan gratis) | Base, cuentas y archivos en un servicio, con seguridad por filas |
+| Publicación | Cloudflare Pages (gratis) | Permite uso comercial (Vercel Hobby no) |
+| Pruebas | Vitest + Testing Library (interfaz), pruebas SQL contra Supabase local en Docker (seguridad), Playwright (flujos completos) | |
+
+## 6. Límites del plan gratis (verificados 2026-12-11, revisar al publicar)
+
+- Supabase Free: **1 GB** de archivos, **50 MB** por archivo, **5 GB/mes** de descarga
+  (más 5 GB en caché), base de 500 MB. El proyecto se pausa tras 7 días sin uso.
+- Ese 1 GB es **compartido por todos los coaches**. A 10 MB por video caben ~100 videos;
+  a ~3 MB caben ~300.
+- La descarga es el riesgo mayor: 30 alumnos viendo 6 videos nuevos de 10 MB por semana
+  ≈ 7 GB/mes → se pasa. Por eso: (a) comprimir el video en el celular del coach antes de
+  subirlo, (b) guardar cada video en el celular del alumno tras verlo una vez,
+  (c) límite duro por video.
+- Vercel Hobby es solo para uso no comercial → se publica en **Cloudflare Pages** (gratis, comercial permitido).
+- Un código de grupo fijo puede filtrarse: el coach lo regenera y ve en su lista a cualquier
+  alumno extraño para quitarlo.
+
+## 7. Tareas en orden (con criterio de "terminado")
+
+Tamaño: S = pocas horas, M = una sesión. Lo más riesgoso va primero.
+
+### Fase A — Base y seguridad
+**A1. Proyecto base (S).** Vite + React + TS + Tailwind + Vitest + Playwright; Supabase local en Docker.
+- Terminado cuando: `npm test` y `npm run build` pasan; `supabase start` levanta local.
+- Bloqueado por: nada.
+
+**A2. Esquema + seguridad por filas (M).** Migración con tablas, RLS y funciones.
+- Terminado cuando: pruebas SQL demuestran que (1) un alumno no ve datos de otro coach ni
+  de otro grupo, (2) un alumno no puede escribir rutinas, (3) un coach no ve alumnos de
+  otro coach ni un equipo ve a otro, (4) un código de staff usado/vencido/revocado y un
+  código de grupo regenerado no funcionan, (5) nadie se vuelve coach o head coach sin
+  código, (6) un alumno no puede cambiarse de grupo ni de rol solo, (7) un coach
+  desactivado ya no puede editar.
+- Verificación: `npm run test:db`.
+- Bloqueado por: A1.
+
+### Fase B — Riesgo de video (primero, porque puede cambiar el plan)
+**B1. Compresión y subida (M).** Comprimir en el navegador a ~480p (máx. 60 s), subir al
+bucket privado, leer con URL firmada desde una cuenta de alumno.
+- Terminado cuando: un video de 30 s queda ≤ 5 MB y se reproduce; si la compresión no
+  funciona en algún navegador, se sube sin comprimir con tope de 20 MB y aviso.
+- Bloqueado por: A2.
+
+### Fase C — Flujos completos (cada uno de punta a punta)
+**C1. Cuentas + canje de código (M).**
+- Terminado cuando: prueba Playwright: admin crea equipo → head coach canjea su código →
+  genera código de coach → coach lo canjea → alumno usa el código del grupo B y ve "Grupo B".
+- Bloqueado por: A2.
+
+**C2. Banco de ejercicios (M).** Lista, crear/editar/archivar, subir video, medidor de espacio.
+- Terminado cuando: crea ejercicio con video y aparece; otro coach no lo ve.
+- Bloqueado por: B1, C1.
+
+**C3. Planeador semanal (M).**
+- Terminado cuando: el coach arma el lunes del grupo A y el alumno A lo ve; el alumno B no.
+- Bloqueado por: C2.
+
+**C4. Copiar día / semana (S).**
+- Terminado cuando: copiar la semana pasada crea días independientes (editar la copia no cambia el original).
+- Bloqueado por: C3.
+
+**C5. Mi rutina de hoy + marcar (M).**
+- Terminado cuando: el alumno marca todo y la sesión queda completada; al recargar se conservan las marcas.
+- Bloqueado por: C3.
+
+**C6. Registro de peso + historial (M).**
+- Terminado cuando: anotar 40 kg × 10 hoy hace que la próxima vez muestre "Última vez: 40 kg × 10".
+- Bloqueado por: C5.
+
+**C7. Vista de alumnos del coach + regenerar código (S).**
+- Terminado cuando: el ✓ aparece al completar la sesión; cambiar de grupo cambia lo que ve
+  el alumno; tras regenerar, el código viejo es rechazado.
+- Bloqueado por: C5.
+
+**C8. Pantalla de equipo (head coach) y de administrador (S).**
+- Terminado cuando: el head coach genera y revoca códigos de coach, desactiva a un coach y ve
+  los alumnos de su equipo; el administrador crea equipos.
+- Bloqueado por: C1.
+
+### Fase D — Instalable
+**D1. PWA (S).** Ícono, instalar en inicio, rutina de hoy visible sin red (solo lectura),
+videos guardados en el celular tras verlos.
+- Terminado cuando: Lighthouse la marca instalable; en modo avión se ve la rutina ya cargada.
+- Bloqueado por: C5.
+
+### Fase E — Auditoría y entrega
+**E1.** Revisión de calidad, seguridad y "intentar romperla". **E2.** Guía para publicar en tu
+Supabase y en el hosting elegido, e instrucciones para cambiar el entorno de esta sesión.
+
+## 8. Registro de decisiones
+
+| # | Decisión | Elegido | Por qué |
+| --- | --- | --- | --- |
+| D1 | Dónde publicar | Cloudflare Pages | Gratis y permite uso comercial |
+| D2 | Quién crea coaches | Admin → head coach → coaches | Lo pediste; nadie se hace coach sin código |
+| D3 | Código de alumno | Uno fijo por grupo, regenerable | Más cómodo; si se filtra, se regenera |
+| D4 | Videos | Comprimir en el celular a ~480p, máx. 60 s | Caben ~300 videos en 1 GB y se gasta menos descarga |
+| D10 | Equipos | Varios equipos aislados, cada coach con sus alumnos | Lo pediste; preparado para otros gimnasios |
+| D5 | Rutinas por fecha real, no "semana 1–4" | Fecha | El patrón 1–4 es guía del coach; la app no lo automatiza |
+| D6 | Borrar ejercicios | Archivar | No romper el historial de los alumnos |
+| D7 | Unidades | kg | Uso en México |
+| D8 | Días | Lunes a viernes | Sábado/domingo = descanso |
+| D9 | Sin red | Solo lectura | Guardar marcas sin red agrega mucha complejidad; v2 |
+
+## 9. Siempre / Nunca
+
+- **Siempre:** seguridad por filas en cada tabla; cada coach separado de los demás;
+  videos privados; pruebas antes de dar algo por terminado; todo en plan gratis.
+- **Nunca (v1):** pagos, chat, notificaciones, rutinas individuales, gráficas, app en
+  tiendas, links de YouTube, rutinas automáticas, que el coach vea los pesos de cada alumno.
+
+## 10. Lo que todavía no está definido
+
+- Fase 3 (diseño): nombre de la app e ícono.
+- E2: tus llaves de Supabase y el cambio de entorno (al final, como pediste).
+
+## 11. Progreso
+
+| Paso | Estado |
+| --- | --- |
+| A1–A2 | pendiente |
+| B1 | pendiente |
+| C1–C8 | pendiente |
+| D1 | pendiente |
+| E1–E2 | pendiente |
