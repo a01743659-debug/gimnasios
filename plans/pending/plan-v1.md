@@ -34,6 +34,7 @@ Las rutinas cambian cada semana; la app no repite nada en automático.
 4. **Mi rutina de hoy.** El alumno ve la sesión del día de su grupo, marca cada ejercicio,
    anota (si quiere) el peso y las repeticiones de cada serie y ve su historial.
 5. **Vista del coach.** Lista de sus alumnos por grupo y quién completó la sesión de hoy.
+   Al tocar un alumno, ve su historial: sesiones y pesos/reps anotados (solo lectura).
    Puede cambiar a un alumno de grupo o quitarlo.
 
 ## 3. Pantallas
@@ -172,6 +173,11 @@ bucket privado, leer con URL firmada desde una cuenta de alumno.
   el alumno; tras regenerar, el código viejo es rechazado.
 - Bloqueado por: C5.
 
+**C9. Historial del alumno visto por el coach (S).**
+- Terminado cuando: el coach abre a un alumno suyo y ve sus sesiones y pesos; no puede ver
+  los de alumnos de otro coach (prueba SQL) ni modificarlos.
+- Bloqueado por: C6.
+
 **C8. Pantalla de equipo (head coach) y de administrador (S).**
 - Terminado cuando: el head coach genera y revoca códigos de coach, desactiva a un coach y ve
   los alumnos de su equipo; el administrador crea equipos.
@@ -196,6 +202,7 @@ Supabase y en el hosting elegido, e instrucciones para cambiar el entorno de est
 | D3 | Código de alumno | Uno fijo por grupo, regenerable | Más cómodo; si se filtra, se regenera |
 | D4 | Videos | Comprimir en el celular a ~480p, máx. 60 s | Caben ~300 videos en 1 GB y se gasta menos descarga |
 | D10 | Equipos | Varios equipos aislados, cada coach con sus alumnos | Lo pediste; preparado para otros gimnasios |
+| D11 | Pesos de alumnos | El coach ve (solo lectura) el historial de sus propios alumnos | Lo pediste |
 | D5 | Rutinas por fecha real, no "semana 1–4" | Fecha | El patrón 1–4 es guía del coach; la app no lo automatiza |
 | D6 | Borrar ejercicios | Archivar | No romper el historial de los alumnos |
 | D7 | Unidades | kg | Uso en México |
@@ -207,7 +214,7 @@ Supabase y en el hosting elegido, e instrucciones para cambiar el entorno de est
 - **Siempre:** seguridad por filas en cada tabla; cada coach separado de los demás;
   videos privados; pruebas antes de dar algo por terminado; todo en plan gratis.
 - **Nunca (v1):** pagos, chat, notificaciones, rutinas individuales, gráficas, app en
-  tiendas, links de YouTube, rutinas automáticas, que el coach vea los pesos de cada alumno.
+  tiendas, links de YouTube, rutinas automáticas.
 
 ## 10. Lo que todavía no está definido
 
@@ -220,6 +227,6 @@ Supabase y en el hosting elegido, e instrucciones para cambiar el entorno de est
 | --- | --- |
 | A1–A2 | pendiente |
 | B1 | pendiente |
-| C1–C8 | pendiente |
+| C1–C9 | pendiente |
 | D1 | pendiente |
 | E1–E2 | pendiente |
