@@ -250,6 +250,9 @@ describe('L5 · quitar alumnos, regenerar códigos, desactivar coaches', () => {
     const { data } = await service.from('profiles').select('role, coach_id').eq('id', team.studentA.id).single()
     expect(data).toEqual({ role: 'pending', coach_id: null })
     expect(await rpcError(team.studentA, 'redeem_code', { p_code: team.codes.A })).toMatch(/no puedes unirte/i)
+    // El coach ya no puede leer su perfil, pero sí ve a quién quitó (con su nombre) para poder readmitirlo.
+    const { data: blocks } = await team.coach.client.from('coach_blocks').select('student_id, student_name')
+    expect(blocks).toEqual([{ student_id: team.studentA.id, student_name: 'alumnoA' }])
     await rpc(team.coach, 'readmit_student', { p_student: team.studentA.id })
     await rpc(team.studentA, 'redeem_code', { p_code: team.codes.A })
   })

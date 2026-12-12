@@ -12,9 +12,9 @@ import NoAccess from './pages/NoAccess'
 import Privacy from './pages/Privacy'
 import Profile from './pages/Profile'
 import { CoachShell, StudentShell } from './pages/Shells'
-import Soon from './pages/Soon'
 import Today from './pages/Today'
 import History from './pages/History'
+import Students from './pages/Students'
 import { TeamAccess } from './pages/Team'
 import Week from './pages/Week'
 import { ErrorState, Loading, PageTitle } from './ui/ui'
@@ -81,7 +81,9 @@ export function AppRoutes() {
           <Route path="/semana" element={<Only roles={STAFF}><Week /></Only>} />
           <Route path="/semana/dia/:id" element={<Only roles={STAFF}><DayEditor /></Only>} />
           <Route path="/ejercicios" element={<Only roles={STAFF}><Exercises /></Only>} />
-          <Route path="/alumnos" element={<Only roles={STAFF}><Soon title="Alumnos" /></Only>} />
+          <Route path="/alumnos" element={<Only roles={STAFF}><Students /></Only>} />
+          <Route path="/alumnos/:id" element={<Only roles={STAFF}><Students /></Only>} />
+          <Route path="/alumnos/:id/sesion/:sessionId" element={<Only roles={STAFF}><Students /></Only>} />
           <Route path="/equipo" element={<Only roles={['head_coach']}><HeadCoachTeam /></Only>} />
           <Route path="/perfil" element={<Profile />} />
         </Route>
