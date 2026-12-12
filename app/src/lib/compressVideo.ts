@@ -10,10 +10,10 @@ import {
 } from 'mediabunny'
 import { planVideo, type VideoPlan } from './videoPlan'
 
-/** Lado corto del video de salida, en píxeles (~480p). */
-const SHORT_SIDE = 480
+/** Lado corto del video de salida, en píxeles (~720p: se ve bien la técnica). */
+const SHORT_SIDE = 720
 /** ~0.9 Mbps → unos 3.4 MB por cada 30 s. */
-const BITRATE = 900_000
+const BITRATE = 1_200_000
 
 export type PreparedVideo =
   | { ok: true; blob: Blob; compressed: boolean; seconds: number; originalBytes: number }
@@ -31,14 +31,14 @@ async function readSeconds(file: Blob): Promise<{ input: Input; seconds: number 
 async function browserCanCompress(): Promise<boolean> {
   if (typeof VideoEncoder === 'undefined') return false
   try {
-    return await canEncodeVideo('avc', { width: 480, height: 854, bitrate: BITRATE })
+    return await canEncodeVideo('avc', { width: 720, height: 1280, bitrate: BITRATE })
   } catch {
     return false
   }
 }
 
 /**
- * Prepara un video del coach para subirlo: lo comprime a ~480p sin audio en el navegador
+ * Prepara un video del coach para subirlo: lo comprime a ~720p sin audio en el navegador
  * o, si el navegador no puede, deja pasar el original solo si es corto y ligero.
  */
 export async function prepareVideo(file: File, onProgress?: (p: number) => void): Promise<PreparedVideo> {
