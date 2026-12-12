@@ -1,0 +1,38 @@
+# Respaldo de la base de datos dos veces por semana. Además, al conectarse, evita que el
+# proyecto gratuito de Supabase se pause por inactividad (se pausa tras 7 días sin uso).
+# Necesita el secreto SUPABASE_DB_URL (ver docs/despliegue.md, paso 6).
+name: Respaldo de la base
+
+on:
+  schedule:
+    - cron: '17 9 * * 1,4' # lunes y jueves, 09:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    container: postgres:17
+    steps:
+      - name: Copiar datos de la app y de las cuentas
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p respaldo
+          fecha=$(date -u +%Y-%m-%d)
+          # Tablas de la app (estructura y datos).
+          pg_dump "$SUPABASE_DB_URL" --no-owner --no-privileges --schema=public --schema=private \
+            | gzip > "respaldo/app-$fecha.sql.gz"
+          # Cuentas (solo datos), para poder restaurar a las personas con sus contraseñas.
+          pg_dump "$SUPABASE_DB_URL" --data-only --table=auth.users --table=auth.identities \
+            | gzip > "respaldo/cuentas-$fecha.sql.gz"
+          ls -la respaldo
+      - name: Guardar el respaldo (90 días)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: respaldo-${{ github.run_number }}
+          path: respaldo/
+          retention-days: 90
