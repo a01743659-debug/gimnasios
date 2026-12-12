@@ -2,7 +2,8 @@
 // Uso: npm run build && npx vite preview --port 4180 --strictPort  (en otra terminal), luego
 //      VIDEO_FILE=/ruta/video.mp4 APP_URL=http://localhost:4180 npm run e2e:instalable
 // Recorre: Chrome la considera instalable → la alumna abre su rutina y ve un video →
-// en modo avión la app abre, muestra la rutina guardada (solo lectura) y el video se reproduce.
+// en modo avión la app abre, muestra la rutina guardada (solo lectura) y el video se reproduce →
+// cerrar sesión sin señal sí cierra la sesión (celular compartido).
 import { readFileSync } from 'node:fs'
 import { chromium, devices, ok, done, expect, call, team, PASS, SHOTS, APP } from './lib.mjs'
 
@@ -66,6 +67,19 @@ try {
   await page.getByRole('button', { name: 'Reintentar' }).click()
   await page.getByRole('button', { name: 'Marcar Sentadilla' }).and(page.locator(':not([disabled])')).waitFor()
   ok('al volver la señal, "Reintentar" vuelve al modo normal')
+
+  // Celular compartido: cerrar sesión SIN señal debe cerrar de verdad (no solo cambiar de pantalla).
+  await ctx.setOffline(true)
+  await page.getByRole('link', { name: /Perfil/ }).click()
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await page.waitForURL('**/entrar')
+  const left = await page.evaluate(() => Object.keys(localStorage))
+  expect(left.length === 0, `sin señal, cerrar sesión borra todo lo guardado (quedó: ${left.join(', ')})`)
+  await ctx.setOffline(false)
+  await page.goto(`${APP}/hoy`)
+  await page.getByRole('heading', { name: 'Entrar' }).waitFor()
+  await page.screenshot({ path: `${SHOTS}/instalable-4-cerrar-sin-senal.png` })
+  ok('sin señal, "Cerrar sesión" cierra de verdad: al volver la señal pide entrar otra vez')
   done()
 } catch (e) {
   console.error(e)

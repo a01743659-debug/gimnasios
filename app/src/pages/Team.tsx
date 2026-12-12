@@ -91,7 +91,12 @@ export function TeamAccess({ teamId, asAdmin = false, myId }: { teamId: string; 
         message="Ya no podrá entrar. Sus alumnos quedan sin grupo y necesitarán un código de otro coach. Sus rutinas y ejercicios no se borran."
         confirmLabel="Quitar acceso"
         onCancel={() => setToDeactivate(null)}
-        onConfirm={() => act('deactivate', async () => { await setCoachActive(toDeactivate!.id, false); setToDeactivate(null) })} />
+        onConfirm={() => {
+          // Se cierra el diálogo antes: si falla, el aviso de error queda a la vista (no detrás del diálogo).
+          const coach = toDeactivate!
+          setToDeactivate(null)
+          void act('deactivate', () => setCoachActive(coach.id, false))
+        }} />
     </div>
   )
 }

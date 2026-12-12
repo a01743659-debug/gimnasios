@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { DayFull, Exercise } from '../lib/api'
@@ -82,6 +82,35 @@ test('si un cambio no se guarda, lo dice y deja reintentar', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
   expect(api.updateDay).toHaveBeenLastCalledWith('d1', { title: 'Pierna' })
   expect(await screen.findByText(/cambios guardados/i)).toBeInTheDocument()
+})
+
+test('un cambio que falló no queda oculto si después otro sí se guarda', async () => {
+  api.updateDay.mockRejectedValue(new Error('Failed to fetch'))
+  api.updateItem.mockResolvedValue(undefined)
+  open()
+  const title = await screen.findByLabelText('Título del día')
+  await userEvent.clear(title)
+  await userEvent.type(title, 'Pierna')
+  await userEvent.tab()
+  expect(await screen.findByRole('alert')).toHaveTextContent(/no se guardó/i)
+  const series = screen.getByLabelText('Series de Sentadilla trasera')
+  await userEvent.clear(series)
+  await userEvent.type(series, '5')
+  await userEvent.tab()
+  await waitFor(() => expect(api.updateItem).toHaveBeenCalledWith('i1', { sets: 5 }))
+  expect(screen.getByRole('alert')).toHaveTextContent(/no se guardó/i)
+  expect(screen.queryByText(/cambios guardados/i)).toBeNull()
+})
+
+test('si el servidor rechaza un cambio, dice por qué y no ofrece reintentar', async () => {
+  api.updateDay.mockRejectedValueOnce(new Error('El texto es demasiado largo.'))
+  open()
+  const title = await screen.findByLabelText('Título del día')
+  await userEvent.clear(title)
+  await userEvent.type(title, 'Pierna')
+  await userEvent.tab()
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se guardó el último cambio. El texto es demasiado largo.')
+  expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull()
 })
 
 test('borrar el día pide confirmación y regresa a la semana', async () => {

@@ -17,7 +17,7 @@ export function Button({ variant = 'primary', busy, className = '', children, ..
       {...rest}
       disabled={rest.disabled || busy}
       aria-busy={busy || undefined}
-      className={`min-h-11 px-4 rounded-xl font-semibold text-[15px] transition-colors cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${VARIANT[variant]} ${className}`}
+      className={`min-h-11 px-4 rounded-xl font-semibold text-[15px] [overflow-wrap:normal] transition-colors cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${VARIANT[variant]} ${className}`}
     >
       {busy ? 'Un momento…' : children}
     </button>
@@ -175,7 +175,7 @@ export function Select({ label, children, ...rest }: SelectHTMLAttributes<HTMLSe
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold">{label}</label>
-      <select id={id} {...rest} className="min-h-11 px-3 rounded-xl border border-line bg-white text-[16px]">{children}</select>
+      <select id={id} {...rest} className="min-h-11 w-full min-w-0 px-3 rounded-xl border border-line bg-white text-[16px]">{children}</select>
     </div>
   )
 }

@@ -14,3 +14,5 @@
 
 html, body, #root { min-height: 100%; }
 body { margin: 0; background: var(--color-ground); color: var(--color-ink); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+/* Un nombre o una nota sin espacios (p. ej. un enlace) no debe ensanchar la pantalla del celular. */
+body { overflow-wrap: anywhere; }

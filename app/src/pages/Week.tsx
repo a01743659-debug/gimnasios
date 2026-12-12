@@ -1,5 +1,5 @@
 // Planeador semanal del coach: lunes a viernes de un grupo, crear o copiar días y semanas.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { copyDay, copyWeek, createDay, friendly, listDays, listRecentDays, type DaySummary } from '../lib/api'
 import { addDays, localToday, mondayOf, shortDate, weekDates, weekdayName, weekLabel } from '../lib/dates'
@@ -22,21 +22,32 @@ export default function Week() {
 
   const [days, setDays] = useState<DaySummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** Error de una acción (crear un día): se avisa sin tapar la semana. */
+  const [actionError, setActionError] = useState<string | null>(null)
+  const latest = useRef(0)
   const [busyDay, setBusyDay] = useState<string | null>(null)
   const [copyTo, setCopyTo] = useState<string | null>(null)
   const [copyWeekOpen, setCopyWeekOpen] = useState(false)
 
   const load = useCallback(async () => {
+    // Al cambiar rápido de semana o de grupo, solo cuenta la respuesta de la última vista pedida.
+    const mine = ++latest.current
     setError(null); setDays(null)
-    try { setDays(await listDays(group, monday, addDays(monday, 4))) } catch (e) { setError(friendly(e)) }
+    try {
+      const d = await listDays(group, monday, addDays(monday, 4))
+      if (mine === latest.current) setDays(d)
+    } catch (e) { if (mine === latest.current) setError(friendly(e)) }
   }, [group, monday])
   useEffect(() => { void load() }, [load])
 
   const go = (g: Group, w: string) => setParams({ g, w }, { replace: true })
 
   async function create(date: string) {
-    setBusyDay(date)
-    try { navigate(`/semana/dia/${await createDay(group, date)}`) } catch (e) { setError(friendly(e)); setBusyDay(null) }
+    setBusyDay(date); setActionError(null)
+    try { navigate(`/semana/dia/${await createDay(group, date)}`) } catch (e) {
+      // P. ej. otra pestaña ya creó ese día: se avisa y se recarga la semana para mostrarlo.
+      setActionError(friendly(e)); setBusyDay(null); void load()
+    }
   }
 
   return (
@@ -59,6 +70,7 @@ export default function Week() {
         ))}
       </div>
 
+      {actionError && <Alert>{actionError}</Alert>}
       {error && <ErrorState title="Algo salió mal" message={error} onRetry={load} />}
       {!days && !error && <Loading label="Cargando semana…" />}
       {days && (

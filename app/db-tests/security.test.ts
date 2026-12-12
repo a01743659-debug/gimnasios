@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { buildTeam, groupCodes, makeDay, newAdmin, newUser, rpc, rpcError, service, todayMx } from './helpers'
 
 type Team = Awaited<ReturnType<typeof buildTeam>>
@@ -335,5 +336,79 @@ describe('admin', () => {
     const r = await rpc<{ team_id: string; head_code: string }>(a, 'create_team', { p_name: 'Nuevo' })
     expect(r.head_code).toMatch(/^E-/)
     expect(r.team_id).toMatch(/[0-9a-f-]{36}/)
+  })
+})
+
+describe('Fase 5 · endurecimiento', () => {
+  const sql = (q: string) =>
+    execFileSync('psql', [process.env.SB_DB_URL!, '-tAc', q], { encoding: 'utf8' })
+
+  test('M3 · un coach nuevo no ve lo que el alumno registró con su coach anterior', async () => {
+    const team = await buildTeam('Cambio de coach')
+    const day = await makeDay(team.coach, 'A', todayMx())
+    const s = await team.studentA.client.from('workout_sessions').insert({ routine_day_id: day.dayId }).select('id').single()
+    await team.studentA.client.from('set_logs').insert({ session_id: s.data!.id, routine_item_id: day.itemId, set_number: 1, weight_kg: 70, reps: 5 })
+    await team.studentA.client.from('item_checks').insert({ session_id: s.data!.id, routine_item_id: day.itemId })
+    await rpc(team.coach, 'remove_student', { p_student: team.studentA.id })
+    await rpc(team.studentA, 'redeem_code', { p_code: other.codes.A })
+    for (const table of ['workout_sessions', 'set_logs', 'item_checks']) {
+      const col = table === 'workout_sessions' ? 'id' : 'session_id'
+      const { data } = await other.coach.client.from(table).select(col).eq(col, s.data!.id)
+      expect(data, table).toEqual([])
+    }
+    // El alumno sigue viendo su propio historial.
+    const own = await team.studentA.client.from('set_logs').select('weight_kg').eq('session_id', s.data!.id)
+    expect(own.data!.map((r) => Number(r.weight_kg))).toEqual([70])
+  })
+
+  test('M1 · no se puede subir otro video cuando la carpeta del coach ya llega a 300 MB', async () => {
+    const team = await buildTeam('Cuota')
+    const blob = new Blob([new Uint8Array(1024)], { type: 'video/mp4' })
+    const first = await team.coach.client.storage.from('exercise-videos').upload(`${team.coach.id}/a-1.mp4`, blob)
+    expect(first.error).toBeNull()
+    sql(`update storage.objects set metadata = jsonb_set(metadata, '{size}', '314572800') where name = '${team.coach.id}/a-1.mp4'`)
+    const second = await team.coach.client.storage.from('exercise-videos').upload(`${team.coach.id}/b-1.mp4`, blob)
+    expect(second.error).not.toBeNull()
+  })
+
+  test('L2 · el alumno no puede marcar su sesión como terminada en el futuro', async () => {
+    const team = await buildTeam('Fecha futura')
+    const day = await makeDay(team.coach, 'A', todayMx())
+    const s = await team.studentA.client.from('workout_sessions').insert({ routine_day_id: day.dayId }).select('id').single()
+    const fut = await team.studentA.client.from('workout_sessions')
+      .update({ completed_at: new Date(Date.now() + 86400000).toISOString() }).eq('id', s.data!.id).select('id')
+    expect(fut.error ?? (fut.data!.length === 0 ? 'sin cambios' : null)).not.toBeNull()
+    const now = await team.studentA.client.from('workout_sessions').update({ completed_at: new Date().toISOString() }).eq('id', s.data!.id).select('id')
+    expect(now.data).toHaveLength(1)
+  })
+
+  test('el alumno sigue viendo su propio historial completo tras cambiar de grupo o de coach', async () => {
+    const team = await buildTeam('Historial propio')
+    const day = await makeDay(team.coach, 'A', todayMx())
+    const s = await team.studentA.client.from('workout_sessions').insert({ routine_day_id: day.dayId }).select('id').single()
+    await team.studentA.client.from('set_logs').insert({ session_id: s.data!.id, routine_item_id: day.itemId, set_number: 1, weight_kg: 100, reps: 5 })
+    const history = async () => {
+      const d = await team.studentA.client.from('routine_days').select('id').eq('id', day.dayId)
+      const b = await team.studentA.client.from('routine_blocks').select('id').eq('id', day.blockId)
+      const i = await team.studentA.client.from('routine_items').select('id').eq('id', day.itemId)
+      const e = await team.studentA.client.from('exercises').select('name').eq('id', day.exerciseId)
+      return [d.data?.length, b.data?.length, i.data?.length, e.data?.[0]?.name]
+    }
+    expect(await history()).toEqual([1, 1, 1, 'Sentadilla'])
+    await rpc(team.coach, 'set_student_group', { p_student: team.studentA.id, p_group: 'B' })
+    expect(await history()).toEqual([1, 1, 1, 'Sentadilla'])
+    await rpc(team.coach, 'remove_student', { p_student: team.studentA.id })
+    await rpc(team.studentA, 'redeem_code', { p_code: other.codes.A })
+    expect(await history()).toEqual([1, 1, 1, 'Sentadilla'])
+    // Pero no ve días de su grupo anterior en los que no entrenó.
+    const notTrained = await makeDay(team.coach, 'A', todayMx(-1))
+    const { data } = await team.studentA.client.from('routine_days').select('id').eq('id', notTrained.dayId)
+    expect(data).toEqual([])
+  })
+
+  test('L7 · la función interna que crea códigos de grupo no se puede llamar desde fuera', async () => {
+    const u = await newUser('l7')
+    expect(await rpcError(u, 'ensure_group_codes', { p_coach: u.id })).not.toBe('')
+    expect(sql(`select has_function_privilege('authenticated', 'private.ensure_group_codes(uuid)', 'execute')`).trim()).toBe('f')
   })
 })

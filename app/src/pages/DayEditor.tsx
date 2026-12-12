@@ -1,17 +1,16 @@
 // Editor de un día: título, bloques y ejercicios (tomados del banco). Cada cambio se guarda al
 // salir del campo, con indicador visible de guardado y botón para reintentar (plan L10).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   addBlock, addItem, deleteBlock, deleteDay, friendly, getDay, listExercises, removeItem, renameBlock, updateDay, updateItem,
   type DayBlock, type DayFull, type DayItem, type Exercise,
 } from '../lib/api'
 import { dayLabel, mondayOf } from '../lib/dates'
-import { GROUP_LABEL } from '../lib/types'
+import { GROUP_LABEL, MEASURE_LABEL } from '../lib/types'
+import { useSaver } from '../lib/useSaver'
+import { SaveRejected, SaveStatusPill } from '../ui/SaveStatusPill'
 import { Alert, Button, Card, ConfirmDialog, ErrorState, Field, Loading, Pill, Select } from '../ui/ui'
-import { MEASURE_LABEL } from './Exercises'
-
-type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'failed'; retry: () => Promise<void> }
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const REPS_HINT = { weight_reps: '8', reps: '12', time: '45 s', distance: '400 m' } as const
@@ -22,11 +21,13 @@ export default function DayEditor() {
   const [day, setDay] = useState<DayFull | null>(null)
   const [bank, setBank] = useState<Exercise[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [save, setSave] = useState<SaveState>({ kind: 'idle' })
+  const saver = useSaver()
+  const opCount = useRef(0)
   const [target, setTarget] = useState('')
   const [query, setQuery] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [blockToDelete, setBlockToDelete] = useState<DayBlock | null>(null)
 
   const load = useCallback(async () => {
@@ -40,11 +41,12 @@ export default function DayEditor() {
   }, [id])
   useEffect(() => { void load() }, [load])
 
-  /** Corre un cambio en el servidor mostrando "Guardando… / guardado / no se guardó". */
-  const persist = useCallback(async (fn: () => Promise<void>) => {
-    setSave({ kind: 'saving' })
-    try { await fn(); setSave({ kind: 'saved' }) } catch { setSave({ kind: 'failed', retry: () => persist(fn) }) }
-  }, [])
+  /**
+   * Guarda un cambio en orden, con aviso visible y reintento sin señal (mismo mecanismo que la
+   * rutina del alumno). `key` agrupa cambios del mismo campo: solo se guarda el último valor.
+   */
+  const { run } = saver
+  const persist = useCallback((fn: () => Promise<void>, key = `cambio:${++opCount.current}`) => run(key, fn), [run])
 
   const patchBlocks = (fn: (blocks: DayBlock[]) => DayBlock[]) => setDay((d) => (d ? { ...d, blocks: fn(d.blocks) } : d))
   const patchItem = (itemId: string, patch: Partial<DayItem>) =>
@@ -59,7 +61,7 @@ export default function DayEditor() {
   async function add(ex: Exercise) {
     const block = day!.blocks.find((b) => b.id === target)
     if (!block) return
-    await persist(async () => {
+    persist(async () => {
       const created = await addItem(block.id, ex.id, block.items.length)
       patchBlocks((bs) => bs.map((b) => (b.id === block.id ? { ...b, items: [...b.items, created] } : b)))
     })
@@ -73,7 +75,7 @@ export default function DayEditor() {
     items[index] = { ...other, position: cur.position }
     items[index + dir] = { ...cur, position: other.position }
     patchBlocks((bs) => bs.map((b) => (b.id === block.id ? { ...b, items } : b)))
-    await persist(async () => {
+    persist(async () => {
       await updateItem(cur.id, { position: other.position })
       await updateItem(other.id, { position: cur.position })
     })
@@ -82,22 +84,19 @@ export default function DayEditor() {
   return (
     <div className="flex flex-col gap-4 max-w-[1400px]">
       <div className="flex flex-wrap justify-between items-start gap-3">
-        <div className="flex-1 min-w-64 flex flex-col gap-3">
+        <div className="flex-1 min-w-0 sm:min-w-64 flex flex-col gap-3">
           <p className="text-muted font-semibold">{dayLabel(day.day)} · Grupo {day.group_code} · {GROUP_LABEL[day.group_code]}</p>
           <Field label="Título del día" defaultValue={day.title} maxLength={60} placeholder="Ej. Inferior"
-            onBlur={(e) => { const title = e.target.value.trim(); if (title !== day.title) void persist(async () => { await updateDay(day.id, { title }); setDay((d) => d && { ...d, title }) }) }} />
+            onBlur={(e) => { const title = e.target.value.trim(); if (title !== day.title) persist(async () => { await updateDay(day.id, { title }); setDay((d) => d && { ...d, title }) }, 'título') }} />
         </div>
         <div className="flex items-center gap-3">
-          <SaveIndicator state={save} />
-          <Button onClick={back} disabled={save.kind === 'saving'}>Listo</Button>
+          <SaveStatusPill status={saver.status} onRetry={saver.retry} savedText="Cambios guardados ✓" />
+          <Button onClick={back} disabled={saver.status === 'saving'}>Listo</Button>
         </div>
       </div>
-      {save.kind === 'failed' && (
-        <Alert>
-          <span className="flex flex-wrap items-center gap-3">No se guardó el último cambio. Revisa tu internet.
-            <Button variant="secondary" onClick={() => void save.retry()}>Reintentar</Button></span>
-        </Alert>
-      )}
+      {saver.status === 'failed' && <Alert>No se guardó el último cambio. Revisa tu internet y toca Reintentar.</Alert>}
+      <SaveRejected message={saver.status === 'rejected' ? saver.error : null} />
+      {deleteError && <Alert>{deleteError}</Alert>}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px] items-start">
         <div className="flex flex-col gap-4 min-w-0">
@@ -109,7 +108,7 @@ export default function DayEditor() {
                   <div className="flex gap-1">
                     <Button variant="ghost" onClick={() => {
                       const name = window.prompt('Nuevo nombre del bloque', block.name)?.trim()
-                      if (name && name !== block.name) void persist(async () => { await renameBlock(block.id, name); patchBlocks((bs) => bs.map((b) => (b.id === block.id ? { ...b, name } : b))) })
+                      if (name && name !== block.name) persist(async () => { await renameBlock(block.id, name); patchBlocks((bs) => bs.map((b) => (b.id === block.id ? { ...b, name } : b))) })
                     }}>Renombrar</Button>
                     <Button variant="ghost" className="text-red-800" onClick={() => setBlockToDelete(block)}>Quitar</Button>
                   </div>
@@ -127,19 +126,19 @@ export default function DayEditor() {
                             <Button variant="ghost" aria-label={`Subir ${it.exercise.name}`} disabled={i === 0} onClick={() => move(block, i, -1)}>↑</Button>
                             <Button variant="ghost" aria-label={`Bajar ${it.exercise.name}`} disabled={i === block.items.length - 1} onClick={() => move(block, i, 1)}>↓</Button>
                             <Button variant="ghost" className="text-red-800" aria-label={`Quitar ${it.exercise.name}`}
-                              onClick={() => void persist(async () => { await removeItem(it.id); patchBlocks((bs) => bs.map((b) => ({ ...b, items: b.items.filter((x) => x.id !== it.id) }))) })}>✕</Button>
+                              onClick={() => persist(async () => { await removeItem(it.id); patchBlocks((bs) => bs.map((b) => ({ ...b, items: b.items.filter((x) => x.id !== it.id) }))) })}>✕</Button>
                           </div>
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           <SmallInput label="Series" name={it.exercise.name} type="number" min={1} max={20} value={it.sets ?? ''}
-                            onCommit={(v) => { const sets = v === '' ? null : Math.min(20, Math.max(1, Number(v))); if (sets !== it.sets) void persist(async () => { await updateItem(it.id, { sets }); patchItem(it.id, { sets }) }) }} />
+                            onCommit={(v) => { const sets = v === '' ? null : Math.min(20, Math.max(1, Number(v))); if (sets !== it.sets) persist(async () => { await updateItem(it.id, { sets }); patchItem(it.id, { sets }) }, `${it.id}:series`) }} />
                           <SmallInput label={it.exercise.measure === 'time' ? 'Tiempo' : it.exercise.measure === 'distance' ? 'Distancia' : 'Reps'} name={it.exercise.name}
                             value={it.reps} placeholder={REPS_HINT[it.exercise.measure]} maxLength={20}
-                            onCommit={(reps) => { if (reps !== it.reps) void persist(async () => { await updateItem(it.id, { reps }); patchItem(it.id, { reps }) }) }} />
+                            onCommit={(reps) => { if (reps !== it.reps) persist(async () => { await updateItem(it.id, { reps }); patchItem(it.id, { reps }) }, `${it.id}:reps`) }} />
                           <SmallInput label="Descanso (s)" name={it.exercise.name} type="number" min={0} max={1800} value={it.rest_sec ?? ''}
-                            onCommit={(v) => { const rest_sec = v === '' ? null : Math.min(1800, Math.max(0, Number(v))); if (rest_sec !== it.rest_sec) void persist(async () => { await updateItem(it.id, { rest_sec }); patchItem(it.id, { rest_sec }) }) }} />
+                            onCommit={(v) => { const rest_sec = v === '' ? null : Math.min(1800, Math.max(0, Number(v))); if (rest_sec !== it.rest_sec) persist(async () => { await updateItem(it.id, { rest_sec }); patchItem(it.id, { rest_sec }) }, `${it.id}:descanso`) }} />
                           <SmallInput label="Nota" name={it.exercise.name} value={it.notes} maxLength={200} placeholder="Ej. RPE 8"
-                            onCommit={(notes) => { if (notes !== it.notes) void persist(async () => { await updateItem(it.id, { notes }); patchItem(it.id, { notes }) }) }} />
+                            onCommit={(notes) => { if (notes !== it.notes) persist(async () => { await updateItem(it.id, { notes }); patchItem(it.id, { notes }) }, `${it.id}:notas`) }} />
                         </div>
                       </li>
                     ))}
@@ -151,13 +150,13 @@ export default function DayEditor() {
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => {
               const name = window.prompt('Nombre del bloque nuevo', 'Accesorios')?.trim()
-              if (name) void persist(async () => { const b = await addBlock(day.id, name, day.blocks.length); patchBlocks((bs) => [...bs, b]); setTarget(b.id) })
+              if (name) persist(async () => { const b = await addBlock(day.id, name, day.blocks.length); patchBlocks((bs) => [...bs, b]); setTarget(b.id) })
             }}>+ Añadir bloque</Button>
             <Button variant="ghost" className="text-red-800 ml-auto" onClick={() => setConfirmDelete(true)}>Borrar día</Button>
           </div>
         </div>
 
-        <aside aria-label="Banco de ejercicios" className="lg:sticky lg:top-4">
+        <aside aria-label="Banco de ejercicios" className="min-w-0 lg:sticky lg:top-4">
           <Card className="flex flex-col gap-3">
             <h2 className="font-display text-lg font-bold">Banco de ejercicios</h2>
             <Select label="Añadir a" value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -174,7 +173,7 @@ export default function DayEditor() {
                       <p className="font-semibold text-[15px] truncate">{e.name}</p>
                       <p className="text-[13px] text-muted">{MEASURE_LABEL[e.measure]} · {e.video_path ? 'con video' : 'sin video'}</p>
                     </div>
-                    <Button variant="secondary" aria-label={`Añadir ${e.name}`} disabled={!target || save.kind === 'saving'} onClick={() => add(e)}>Añadir</Button>
+                    <Button variant="secondary" aria-label={`Añadir ${e.name}`} disabled={!target || saver.status === 'saving'} onClick={() => add(e)}>Añadir</Button>
                   </li>
                 ))}
               </ul>
@@ -188,7 +187,7 @@ export default function DayEditor() {
         confirmLabel="Borrar día" onCancel={() => setConfirmDelete(false)}
         onConfirm={async () => {
           setDeleting(true)
-          try { await deleteDay(day.id); back() } catch (e) { setConfirmDelete(false); setLoadError(null); window.alert(friendly(e)) } finally { setDeleting(false) }
+          try { await deleteDay(day.id); back() } catch (e) { setConfirmDelete(false); setDeleteError(friendly(e)) } finally { setDeleting(false) }
         }} />
       <ConfirmDialog open={!!blockToDelete} title={`¿Quitar el bloque "${blockToDelete?.name}"?`}
         message="Se quitan también sus ejercicios de este día." confirmLabel="Quitar bloque"
@@ -196,7 +195,7 @@ export default function DayEditor() {
         onConfirm={() => {
           const b = blockToDelete!
           setBlockToDelete(null)
-          void persist(async () => {
+          persist(async () => {
             await deleteBlock(b.id)
             patchBlocks((bs) => bs.filter((x) => x.id !== b.id))
             if (target === b.id) setTarget(day.blocks.find((x) => x.id !== b.id)?.id ?? '')
@@ -204,13 +203,6 @@ export default function DayEditor() {
         }} />
     </div>
   )
-}
-
-function SaveIndicator({ state }: { state: SaveState }) {
-  if (state.kind === 'saving') return <Pill tone="neutral">Guardando…</Pill>
-  if (state.kind === 'saved') return <Pill tone="ok">Cambios guardados ✓</Pill>
-  if (state.kind === 'failed') return <Pill tone="error">Sin guardar</Pill>
-  return null
 }
 
 /** Campo pequeño que avisa su valor al salir de él (onBlur). */

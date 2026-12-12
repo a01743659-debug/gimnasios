@@ -2,16 +2,9 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { createExercise, friendly, listExercises, myVideoUsage, setExerciseVideo, updateExercise, videoUrl, VIDEO_QUOTA_BYTES, type Exercise } from '../lib/api'
-import type { Measure } from '../lib/types'
+import { MEASURE_LABEL, type Measure } from '../lib/types'
 import { VIDEO_REJECT_MESSAGES } from '../lib/videoPlan'
 import { Alert, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Loading, PageTitle, Pill } from '../ui/ui'
-
-export const MEASURE_LABEL: Record<Measure, string> = {
-  weight_reps: 'Peso y repeticiones',
-  reps: 'Solo repeticiones',
-  time: 'Tiempo',
-  distance: 'Distancia',
-}
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const mb = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`

@@ -1,4 +1,4 @@
-import { formatLast, formatSet, parseAmount, prescription, toSetValues } from './workout'
+import { checkSetInput, formatLast, formatSet, parseAmount, prescription, targetReps, toSetValues } from './workout'
 
 const s = (weight_kg: number | null, reps: number | null, set_number = 1) =>
   ({ routine_item_id: 'i', set_number, weight_kg, reps, duration_sec: null, distance_m: null })
@@ -39,4 +39,28 @@ test('lo escrito en una serie se guarda en la columna de su forma de medir', () 
   expect(toSetValues('time', '45', '')).toEqual({ weight_kg: null, reps: null, duration_sec: 45, distance_m: null })
   expect(toSetValues('distance', '400', '')).toEqual({ weight_kg: null, reps: null, duration_sec: null, distance_m: 400 })
   expect(toSetValues('weight_reps', '10.5', '8.7')).toEqual({ weight_kg: 10.5, reps: 9, duration_sec: null, distance_m: null })
+})
+
+test('avisa qué está mal en lo escrito, en vez de descartarlo en silencio', () => {
+  expect(checkSetInput('weight_reps', '42,5', '8')).toBeNull()
+  expect(checkSetInput('weight_reps', '', '')).toBeNull()
+  expect(checkSetInput('weight_reps', '-5', '8')).toBe('Escribe el peso solo con números, por ejemplo 42,5.')
+  expect(checkSetInput('weight_reps', 'abc', '')).toBe('Escribe el peso solo con números, por ejemplo 42,5.')
+  expect(checkSetInput('weight_reps', '1.234,5', '')).toBe('Escribe el peso solo con números, por ejemplo 42,5.')
+  expect(checkSetInput('weight_reps', '42,555', '')).toBe('El peso lleva máximo dos decimales.')
+  expect(checkSetInput('weight_reps', '1500', '')).toBe('El peso máximo es 1000 kg.')
+  expect(checkSetInput('weight_reps', '40', '1e3')).toBe('Escribe las repeticiones como número entero, por ejemplo 8.')
+  expect(checkSetInput('weight_reps', '40', '8.5')).toBe('Escribe las repeticiones como número entero, por ejemplo 8.')
+  expect(checkSetInput('weight_reps', '40', '1001')).toBe('Máximo 1000 repeticiones.')
+  expect(checkSetInput('time', '7201', '')).toBe('Máximo 7200 segundos.')
+  expect(checkSetInput('distance', '100001', '')).toBe('Máximo 100000 metros.')
+  expect(checkSetInput('reps', '12', '')).toBeNull()
+})
+
+test('las reps del objetivo se prellenan solo si el coach puso un número', () => {
+  expect(targetReps('8')).toBe('8')
+  expect(targetReps(' 10 ')).toBe('10')
+  expect(targetReps('8-10')).toBe('')
+  expect(targetReps('al fallo')).toBe('')
+  expect(targetReps('')).toBe('')
 })

@@ -79,3 +79,26 @@ test('copiar otra semana muestra el motivo si la semana ya tiene rutinas', async
   expect(api.copyWeek).toHaveBeenCalledWith('A', '2026-12-07', '2026-12-14', 'A')
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(/ya tiene rutinas/i)
 })
+
+test('si crear un día falla (otra pestaña ya lo creó), lo avisa sin tapar la semana y la recarga', async () => {
+  api.createDay.mockRejectedValue(new Error('Eso ya existe. Recarga la página para ver lo más reciente.'))
+  open()
+  const martes = await screen.findByRole('region', { name: /martes/i })
+  api.listDays.mockResolvedValue([monday, { ...monday, id: 'd2', day: '2026-12-15', title: 'Superior' }])
+  await userEvent.click(within(martes).getByRole('button', { name: 'Crear rutina' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Eso ya existe')
+  expect(await screen.findByText('Superior')).toBeInTheDocument()
+  expect(screen.queryByText('Algo salió mal')).toBeNull()
+})
+
+test('al cambiar rápido de grupo, una respuesta vieja no pisa la del grupo elegido', async () => {
+  let releaseA!: (v: DaySummary[]) => void
+  api.listDays.mockImplementationOnce(() => new Promise((r) => { releaseA = r }))
+  api.listDays.mockResolvedValueOnce([{ ...monday, title: 'Rutina de B' }])
+  open()
+  await userEvent.click(screen.getByRole('tab', { name: /^B/ }))
+  expect(await screen.findByText('Rutina de B')).toBeInTheDocument()
+  releaseA([{ ...monday, title: 'Rutina de A' }])
+  await new Promise((r) => setTimeout(r, 20))
+  expect(screen.queryByText('Rutina de A')).toBeNull()
+})

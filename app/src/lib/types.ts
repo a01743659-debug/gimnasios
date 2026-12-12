@@ -16,4 +16,11 @@ export type Profile = {
 }
 
 export const GROUP_LABEL: Record<Group, string> = { A: 'Clase', B: 'Gimnasio', C: 'En casa' }
+
+export const MEASURE_LABEL: Record<Measure, string> = {
+  weight_reps: 'Peso y repeticiones',
+  reps: 'Solo repeticiones',
+  time: 'Tiempo',
+  distance: 'Distancia',
+}
 export const GROUPS: Group[] = ['A', 'B', 'C']

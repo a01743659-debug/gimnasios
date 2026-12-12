@@ -73,15 +73,45 @@ test('anota el peso de cada serie y "Hecho · siguiente" marca y pasa al siguien
   open()
   await userEvent.click(await screen.findByRole('button', { name: /Press de pecho.*3 series/ }))
   expect(screen.getByRole('heading', { name: 'Press de pecho' })).toBeInTheDocument()
+  // Las reps llegan prellenadas con el objetivo (10) y se pueden cambiar.
+  expect(screen.getByLabelText('Reps serie 1')).toHaveValue('10')
   await userEvent.type(screen.getByLabelText('Peso (kg) serie 1'), '40')
-  await userEvent.type(screen.getByLabelText('Reps serie 1'), '10')
+  await userEvent.clear(screen.getByLabelText('Reps serie 1'))
+  await userEvent.type(screen.getByLabelText('Reps serie 1'), '8')
   await userEvent.type(screen.getByLabelText('Peso (kg) serie 2'), '42,5')
   await userEvent.click(screen.getByRole('button', { name: 'Hecho · siguiente' }))
   expect(await screen.findByRole('heading', { name: 'Sentadilla' })).toBeInTheDocument()
   await waitFor(() => expect(api.setItemChecked).toHaveBeenCalledWith('s1', 'i1', true))
-  expect(api.saveSet).toHaveBeenCalledWith('s1', 'i1', 1, { weight_kg: 40, reps: 10, duration_sec: null, distance_m: null })
-  expect(api.saveSet).toHaveBeenCalledWith('s1', 'i1', 2, { weight_kg: 42.5, reps: null, duration_sec: null, distance_m: null })
+  expect(api.saveSet).toHaveBeenCalledWith('s1', 'i1', 1, { weight_kg: 40, reps: 8, duration_sec: null, distance_m: null })
+  expect(api.saveSet).toHaveBeenCalledWith('s1', 'i1', 2, { weight_kg: 42.5, reps: 10, duration_sec: null, distance_m: null })
+  // La serie 3 solo tenía las reps prellenadas: no se guarda nada.
+  expect(api.saveSet.mock.calls.filter((c) => c[2] === 3)).toEqual([])
   expect(screen.getByRole('button', { name: 'Hecho' })).toBeInTheDocument()
+})
+
+test('un valor inválido se avisa en la serie y no se guarda', async () => {
+  open('/hoy?e=i1')
+  const kg = await screen.findByLabelText('Peso (kg) serie 1')
+  await userEvent.type(kg, '1500')
+  await userEvent.tab()
+  expect(await screen.findByText('El peso máximo es 1000 kg.')).toBeInTheDocument()
+  expect(kg).toHaveAttribute('aria-invalid', 'true')
+  expect(api.saveSet).not.toHaveBeenCalled()
+  await userEvent.clear(kg)
+  await userEvent.type(kg, '100')
+  await userEvent.tab()
+  await waitFor(() => expect(api.saveSet).toHaveBeenCalledWith('s1', 'i1', 1, { weight_kg: 100, reps: 10, duration_sec: null, distance_m: null }))
+  expect(screen.queryByText('El peso máximo es 1000 kg.')).toBeNull()
+})
+
+test('si el servidor rechaza un cambio lo explica, sin decir "Sin conexión"', async () => {
+  api.saveSet.mockRejectedValueOnce(new Error('La rutina cambió o ya no tienes acceso a esto. Recarga la página.'))
+  open('/hoy?e=i1')
+  await userEvent.type(await screen.findByLabelText('Peso (kg) serie 1'), '50')
+  await userEvent.tab()
+  expect(await screen.findByText(/No se guardó el último cambio. La rutina cambió/)).toBeInTheDocument()
+  expect(screen.getByRole('status', { name: 'Estado de guardado' })).toHaveTextContent('No se guardó')
+  expect(screen.queryByText('Sin conexión')).toBeNull()
 })
 
 test('las series ya anotadas aparecen al abrir el ejercicio y borrar una la quita', async () => {

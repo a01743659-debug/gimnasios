@@ -13,10 +13,6 @@ export function recall<T>(key: string): T | null {
   } catch { return null }
 }
 
-export function forget(key: string) {
-  try { localStorage.removeItem(PREFIX + key) } catch { /* nada */ }
-}
-
 /** ¿El error es por falta de conexión (y no porque el servidor dijo que no)? */
 export function isOffline(e: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true

@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { friendly, getProfile } from '../lib/api'
-import { isOffline, recall, remember } from '../lib/offline'
+import { forgetAll, isOffline, recall, remember } from '../lib/offline'
 import { supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 
@@ -27,13 +27,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recovering, setRecovering] = useState(false)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setReady(true)
-    })
+    supabase.auth.getSession()
+      .then(({ data }) => setSession(data.session))
+      .catch(() => setSession(null))
+      .finally(() => setReady(true))
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
       if (event === 'USER_UPDATED' || event === 'SIGNED_OUT') setRecovering(false)
+      // La sesión puede cerrarse sola (token vencido, otra pestaña): se borra lo guardado en el celular.
+      if (event === 'SIGNED_OUT') void forgetAll()
       setSession(s)
       setReady(true)
     })

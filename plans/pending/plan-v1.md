@@ -1,6 +1,6 @@
 # Plan v1 — App de rutinas para coaches
 
-Estado: Revisión 1 aplicada (Fase 2 de /crear-app terminada); falta visto bueno para pasar a diseño
+Estado: auditada (Fase 5 terminada, 12-dic-2026); lista para publicar con docs/despliegue.md
 Fecha: 2026-12-11
 
 ## 1. Qué es
@@ -225,11 +225,42 @@ Supabase y en el hosting elegido, e instrucciones para cambiar el entorno de est
 
 | Paso | Estado |
 | --- | --- |
-| A1–A2 | pendiente |
-| B1 | pendiente |
-| C1–C9 | pendiente |
-| D1 | pendiente |
-| E1–E2 | pendiente |
+| A1–A2 | hecho (46 pruebas de seguridad en base local) |
+| B1 | hecho (probado en iPhone del usuario) |
+| C1–C9 | hecho (92 pruebas unitarias + 6 recorridos de punta a punta) |
+| D1 | hecho (instalable, rutina y videos sin señal) |
+| E1 | hecho (calidad, seguridad e "intentar romperla"; ver sección 12) |
+| E2 | hecho (docs/despliegue.md, respaldo semanal en .github/workflows/respaldo.yml) |
+
+## 12. Auditoría (Fase 5, 12-dic-2026)
+
+Corregido (cada uno con una prueba que fallaba antes y pasa después):
+
+| Hallazgo | Arreglo |
+| --- | --- |
+| Al cambiar a un alumno de grupo (o de coach) dejaba de ver su propio historial | El alumno siempre ve los días y ejercicios en los que entrenó |
+| Un coach nuevo veía el historial del alumno con su coach anterior | El coach solo ve sesiones hechas con sus propias rutinas |
+| El tope de 300 MB por coach solo se revisaba al ligar el video, no al subirlo | También se revisa al subir |
+| "Cerrar sesión" sin señal no cerraba la sesión (celular compartido) | Se cierra en el aparato aunque no haya señal; paso 7 del recorrido "instalable" |
+| La sesión cerrada por otra vía dejaba datos en el celular | Se borran al recibir el aviso de sesión cerrada |
+| Un dato rechazado por el servidor se mostraba como "Sin conexión" para siempre | Se distingue "sin señal" de "rechazado", con el motivo |
+| Pesos inválidos (negativos, 1500 kg, "abc") se descartaban sin avisar | Aviso en la misma serie; no se guarda hasta corregirlo |
+| En el editor del día, un cambio fallido quedaba oculto si el siguiente sí se guardaba | Mismo guardado que la rutina del alumno |
+| Errores técnicos de la base aparecían en pantalla | Mensajes en español entendibles |
+| Un nombre o enlace largo sin espacios ensanchaba la pantalla del celular | Todo cabe en 320 px |
+| La hora de "terminada" podía quedar en el futuro; una función interna era llamable | Cerrados en la base |
+| D14: reps prellenadas con el objetivo | Hecho |
+
+Pendiente para v2 (anotado, no bloquea la v1):
+
+- Guardar en el celular los pesos escritos sin señal para que sobrevivan si se cierra la app (hoy se avisa antes de cerrar la pestaña, pero un celular puede cerrar la app sin avisar).
+- Abrir la app sin señal tarda 4–10 s en mostrar la rutina guardada.
+- Dos pestañas abiertas en la misma sesión pueden pisarse una serie.
+- CAPTCHA en el registro (Turnstile) contra creación masiva de cuentas para adivinar códigos.
+- Respaldo de los videos (hoy solo se respalda la base).
+- Avisar cuando un alumno tiene más de 60 sesiones (el historial muestra las 60 más recientes).
+- Limpiar intentos de canje viejos; cambiar los cuadros de texto del navegador del editor por ventanas propias.
+- Partir Exercises.tsx y DayEditor.tsx (unas 210 líneas cada uno) en piezas más chicas.
 
 ## Revisión 1 (2026-12-11) — tras la revisión adversarial
 
