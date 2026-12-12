@@ -13,6 +13,8 @@ import Privacy from './pages/Privacy'
 import Profile from './pages/Profile'
 import { CoachShell, StudentShell } from './pages/Shells'
 import Soon from './pages/Soon'
+import Today from './pages/Today'
+import History from './pages/History'
 import { TeamAccess } from './pages/Team'
 import Week from './pages/Week'
 import { ErrorState, Loading, PageTitle } from './ui/ui'
@@ -73,8 +75,9 @@ export function AppRoutes() {
         <Route path="/sin-acceso" element={<NoAccess />} />
         <Route path="/admin" element={<Only roles={['admin']}><Admin /></Only>} />
         <Route element={<RoleShell />}>
-          <Route path="/hoy" element={<Only roles={['student']}><Soon title="Rutina de hoy" /></Only>} />
-          <Route path="/historial" element={<Only roles={['student']}><Soon title="Historial" /></Only>} />
+          <Route path="/hoy" element={<Only roles={['student']}><Today /></Only>} />
+          <Route path="/historial" element={<Only roles={['student']}><History /></Only>} />
+          <Route path="/historial/:id" element={<Only roles={['student']}><History /></Only>} />
           <Route path="/semana" element={<Only roles={STAFF}><Week /></Only>} />
           <Route path="/semana/dia/:id" element={<Only roles={STAFF}><DayEditor /></Only>} />
           <Route path="/ejercicios" element={<Only roles={STAFF}><Exercises /></Only>} />

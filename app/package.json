@@ -13,7 +13,8 @@
     "test:db": "vitest run -c vitest.db.config.ts",
     "e2e:cuentas": "node e2e/cuentas.mjs",
     "e2e:ejercicios": "node e2e/ejercicios.mjs",
-    "e2e:planeador": "node e2e/planeador.mjs"
+    "e2e:planeador": "node e2e/planeador.mjs",
+    "e2e:alumno": "node e2e/alumno.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
