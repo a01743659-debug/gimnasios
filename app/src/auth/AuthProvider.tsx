@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { friendly, getProfile } from '../lib/api'
+import { isOffline, recall, remember } from '../lib/offline'
 import { supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 
@@ -44,9 +45,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) { setProfile(null); setLoadedFor(null); return }
     setError(null)
     try {
-      setProfile(await getProfile(userId))
+      const p = await getProfile(userId)
+      setProfile(p)
+      remember(`perfil:${userId}`, p)
     } catch (e) {
-      setError(friendly(e))
+      // Sin señal: se usa el último perfil guardado para poder ver la rutina de hoy.
+      const cached = isOffline(e) ? recall<Profile>(`perfil:${userId}`) : null
+      if (cached) setProfile(cached); else setError(friendly(e))
     } finally {
       setLoadedFor(userId)
     }

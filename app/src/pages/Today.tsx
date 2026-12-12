@@ -6,16 +6,19 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import {
   completeSession, friendly, getMyDay, getMySession, lastTimeByExercise, saveSet, setItemChecked, startSession,
-  teamToday, videoUrl, type DayFull, type DayItem, type SetLog, type SetValues,
+  teamToday, type DayFull, type DayItem, type SetLog, type SetValues,
 } from '../lib/api'
 import { dayLabel, weekdayName } from '../lib/dates'
 import type { Measure } from '../lib/types'
+import { isOffline, recall, remember } from '../lib/offline'
 import { useSaver, type SaveStatus } from '../lib/useSaver'
+import { videoSrc } from '../lib/videoCache'
 import { formatLast, prescription, toSetValues } from '../lib/workout'
 import { Alert, Button, Card, EmptyState, ErrorState, Loading, Modal, Pill } from '../ui/ui'
 
 type Session = { id: string | null; completed_at: string | null; checked: Set<string>; sets: SetLog[] }
 type Loaded = { date: string; day: DayFull | null; last: Record<string, SetLog[]> }
+type Saved = { data: Loaded; session: Omit<Session, 'checked'> & { checked: string[] } }
 
 export default function Today() {
   const { profile } = useAuth()
@@ -26,6 +29,8 @@ export default function Today() {
   const [session, setSession] = useState<Session>({ id: null, completed_at: null, checked: new Set(), sets: [] })
   const [error, setError] = useState<string | null>(null)
   const [confirmFinish, setConfirmFinish] = useState(false)
+  /** true cuando no hay señal y se muestra la última copia guardada (solo lectura). */
+  const [offline, setOffline] = useState(false)
   const saver = useSaver()
   const starting = useRef<Promise<string> | null>(null)
 
@@ -40,8 +45,20 @@ export default function Today() {
       starting.current = s ? Promise.resolve(s.id) : null
       setSession({ id: s?.id ?? null, completed_at: s?.completed_at ?? null, checked: new Set(s?.checked), sets: s?.sets ?? [] })
       setData({ date, day, last })
-    } catch (e) { setError(friendly(e)) }
+      setOffline(false)
+    } catch (e) {
+      const saved = isOffline(e) ? recall<Saved>(`hoy:${me}`) : null
+      if (!saved) { setError(friendly(e)); return }
+      setSession({ ...saved.session, checked: new Set(saved.session.checked) })
+      setData(saved.data)
+      setOffline(true)
+    }
   }, [me])
+
+  // Cada cambio deja una copia local para poder ver la rutina sin señal.
+  useEffect(() => {
+    if (data && !offline) remember(`hoy:${me}`, { data, session: { ...session, checked: [...session.checked] } } satisfies Saved)
+  }, [data, session, offline, me])
   useEffect(() => { void load() }, [load])
 
   const items = useMemo(() => data?.day?.blocks.flatMap((b) => b.items.map((it) => ({ it, block: b.name }))) ?? [], [data])
@@ -62,6 +79,7 @@ export default function Today() {
   }
 
   function setChecked(itemId: string, done: boolean) {
+    if (offline) return
     const checked = new Set(session.checked)
     if (done) checked.add(itemId); else checked.delete(itemId)
     setSession((s) => ({ ...s, checked }))
@@ -70,6 +88,7 @@ export default function Today() {
   }
 
   function setSet(itemId: string, setNumber: number, v: SetValues) {
+    if (offline) return
     setSession((s) => ({
       ...s,
       sets: [...s.sets.filter((x) => !(x.routine_item_id === itemId && x.set_number === setNumber)), { routine_item_id: itemId, set_number: setNumber, ...v }],
@@ -101,7 +120,7 @@ export default function Today() {
     const { it, block } = items[index]
     const next = items.slice(index + 1).find(({ it: n }) => !session.checked.has(n.id))
     return (
-      <ExerciseView key={it.id} item={it} block={block} status={saver.status} onRetry={saver.retry}
+      <ExerciseView key={it.id} item={it} block={block} status={saver.status} onRetry={saver.retry} readOnly={offline}
         done={session.checked.has(it.id)} sets={session.sets.filter((s) => s.routine_item_id === it.id)}
         last={last[it.exercise_id] ?? []} hasNext={!!next}
         onSet={(n, v) => setSet(it.id, n, v)}
@@ -116,6 +135,7 @@ export default function Today() {
   return (
     <div className="flex flex-col gap-4">
       <Header date={date} title={day.title} status={saver.status} onRetry={saver.retry} />
+      {offline && <OfflineNotice onRetry={load} />}
       {session.completed_at
         ? <Alert tone="ok">¡Sesión completada! Buen trabajo.</Alert>
         : <p className="text-muted" aria-live="polite">{doneCount} de {items.length} ejercicios hechos</p>}
@@ -128,7 +148,7 @@ export default function Today() {
               const prev = formatLast(it.exercise.measure, last[it.exercise_id] ?? [])
               return (
                 <li key={it.id} className={`flex items-center gap-2 rounded-2xl border p-2 ${done ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-line'}`}>
-                  <button type="button" aria-label={`Marcar ${it.exercise.name}`} aria-pressed={done} onClick={() => setChecked(it.id, !done)}
+                  <button type="button" aria-label={`Marcar ${it.exercise.name}`} aria-pressed={done} disabled={offline} onClick={() => setChecked(it.id, !done)}
                     className={`size-12 shrink-0 rounded-full border-2 grid place-items-center text-xl font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-transparent'}`}>✓</button>
                   <button type="button" onClick={() => open(it.id)}
                     className="flex-1 min-w-0 min-h-12 text-left flex items-center gap-2 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-brand">
@@ -145,7 +165,7 @@ export default function Today() {
           </ul>
         </section>
       ))}
-      {!session.completed_at && doneCount > 0 && (
+      {!session.completed_at && doneCount > 0 && !offline && (
         <Button variant="secondary" onClick={() => setConfirmFinish(true)}>Terminar sesión</Button>
       )}
       <Modal open={confirmFinish} title="¿Terminar la sesión?" onClose={() => setConfirmFinish(false)}>
@@ -171,6 +191,17 @@ function Header({ date, title, status, onRetry }: { date: string; title?: string
   )
 }
 
+function OfflineNotice({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Alert tone="info">
+      <span className="flex flex-wrap items-center justify-between gap-2">
+        <span>Sin conexión: estás viendo la última versión guardada. Para marcar o anotar pesos necesitas señal.</span>
+        <Button variant="secondary" onClick={onRetry}>Reintentar</Button>
+      </span>
+    </Alert>
+  )
+}
+
 function SaveStatusPill({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
   return (
     <span role="status" aria-label="Estado de guardado" className="flex items-center gap-1">
@@ -191,8 +222,8 @@ const FIELDS: Record<Measure, string[]> = {
   distance: ['Metros'],
 }
 
-function ExerciseView({ item, block, done, sets, last, hasNext, status, onRetry, onSet, onDone, onUncheck, onBack }: {
-  item: DayItem; block: string; done: boolean; sets: SetLog[]; last: SetLog[]; hasNext: boolean
+function ExerciseView({ item, block, done, sets, last, hasNext, status, onRetry, onSet, onDone, onUncheck, onBack, readOnly }: {
+  item: DayItem; block: string; done: boolean; sets: SetLog[]; last: SetLog[]; hasNext: boolean; readOnly: boolean
   status: SaveStatus; onRetry: () => void
   onSet: (n: number, v: SetValues) => void; onDone: () => void; onUncheck: () => void; onBack: () => void
 }) {
@@ -204,8 +235,9 @@ function ExerciseView({ item, block, done, sets, last, hasNext, status, onRetry,
 
   async function showVideo() {
     setVideo({ loading: true })
-    try { setVideo({ url: await videoUrl(item.exercise.video_path!) }) } catch (e) { setVideo({ error: friendly(e) }) }
+    try { setVideo({ url: await videoSrc(item.exercise.video_path!) }) } catch (e) { setVideo({ error: friendly(e) }) }
   }
+  useEffect(() => () => { if (video.url?.startsWith('blob:')) URL.revokeObjectURL(video.url) }, [video.url])
 
   // Al tocar "Hecho" el campo con foco se guarda primero (su onBlur corre antes que el click).
   return (
@@ -240,16 +272,18 @@ function ExerciseView({ item, block, done, sets, last, hasNext, status, onRetry,
           {prev && <p className="text-[14px] text-muted">Última vez: {prev}</p>}
         </div>
         {Array.from({ length: rows }, (_, i) => i + 1).map((n) => (
-          <SetRow key={n} n={n} measure={measure} saved={sets.find((s) => s.set_number === n)}
+          <SetRow key={n} n={n} measure={measure} readOnly={readOnly} saved={sets.find((s) => s.set_number === n)}
             hint={last.find((s) => s.set_number === n)} onCommit={(v) => onSet(n, v)} />
         ))}
-        {rows < 20 && <Button variant="ghost" className="self-start" onClick={() => setRows(rows + 1)}>+ Serie</Button>}
+        {rows < 20 && !readOnly && <Button variant="ghost" className="self-start" onClick={() => setRows(rows + 1)}>+ Serie</Button>}
       </Card>
 
-      <Button className="min-h-14 text-lg" onClick={onDone}>
-        {done ? (hasNext ? 'Siguiente' : 'Volver a la rutina') : hasNext ? 'Hecho · siguiente' : 'Hecho'}
-      </Button>
-      {done && <Button variant="ghost" onClick={onUncheck}>Desmarcar como hecho</Button>}
+      {readOnly
+        ? <Button className="min-h-14 text-lg" variant="secondary" onClick={onBack}>Volver a la rutina</Button>
+        : <Button className="min-h-14 text-lg" onClick={onDone}>
+            {done ? (hasNext ? 'Siguiente' : 'Volver a la rutina') : hasNext ? 'Hecho · siguiente' : 'Hecho'}
+          </Button>}
+      {done && !readOnly && <Button variant="ghost" onClick={onUncheck}>Desmarcar como hecho</Button>}
     </div>
   )
 }
@@ -261,7 +295,7 @@ function valueOf(measure: Measure, s: SetValues | undefined, field: number): str
   return v === null || v === undefined ? '' : String(v)
 }
 
-function SetRow({ n, measure, saved, hint, onCommit }: { n: number; measure: Measure; saved?: SetLog; hint?: SetLog; onCommit: (v: SetValues) => void }) {
+function SetRow({ n, measure, saved, hint, onCommit, readOnly }: { n: number; measure: Measure; saved?: SetLog; hint?: SetLog; onCommit: (v: SetValues) => void; readOnly: boolean }) {
   const first = useRef<HTMLInputElement>(null)
   const second = useRef<HTMLInputElement>(null)
   const labels = FIELDS[measure]
@@ -280,7 +314,7 @@ function SetRow({ n, measure, saved, hint, onCommit }: { n: number; measure: Mea
           <span className={n > 1 ? 'sr-only' : ''}>{label}</span>
           <input ref={i === 0 ? first : second} aria-label={`${label} serie ${n}`}
             inputMode={measure === 'weight_reps' && i === 0 ? 'decimal' : 'numeric'}
-            defaultValue={valueOf(measure, saved, i)} placeholder={valueOf(measure, hint, i)} onBlur={commit}
+            readOnly={readOnly} defaultValue={valueOf(measure, saved, i)} placeholder={valueOf(measure, hint, i)} onBlur={commit}
             className="min-h-12 w-full rounded-xl border border-line bg-white px-3 text-[17px] text-ink focus:outline-2 focus:outline-brand" />
         </label>
       ))}

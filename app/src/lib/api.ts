@@ -1,5 +1,6 @@
 // Una función por operación: las pantallas no hablan con Supabase directamente,
 // así las pruebas pueden reemplazar solo esta capa.
+import { forgetAll } from './offline'
 import { supabase } from './supabase'
 import type { Group, Measure, Profile, Role } from './types'
 
@@ -49,6 +50,7 @@ export async function setNewPassword(password: string) {
 }
 
 export async function signOut() {
+  await forgetAll()
   await supabase.auth.signOut()
 }
 
@@ -64,6 +66,7 @@ export async function updateMyName(id: string, fullName: string) {
 
 export async function deleteMyAccount() {
   check(await supabase.rpc('delete_my_account'))
+  await forgetAll()
   await supabase.auth.signOut()
 }
 

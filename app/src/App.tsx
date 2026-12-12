@@ -1,12 +1,9 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import { homeFor } from './lib/access'
 import type { Role } from './lib/types'
-import Admin from './pages/Admin'
 import { ForgotPassword, Login, NewPassword, Signup } from './pages/Auth'
-import DayEditor from './pages/DayEditor'
-import Exercises from './pages/Exercises'
 import Join from './pages/Join'
 import NoAccess from './pages/NoAccess'
 import Privacy from './pages/Privacy'
@@ -14,10 +11,16 @@ import Profile from './pages/Profile'
 import { CoachShell, StudentShell } from './pages/Shells'
 import Today from './pages/Today'
 import History from './pages/History'
-import Students from './pages/Students'
-import { TeamAccess } from './pages/Team'
-import Week from './pages/Week'
 import { ErrorState, Loading, PageTitle } from './ui/ui'
+
+// Las pantallas del coach y del administrador se descargan solo cuando se abren:
+// así el celular del alumno carga menos.
+const Admin = lazy(() => import('./pages/Admin'))
+const DayEditor = lazy(() => import('./pages/DayEditor'))
+const Exercises = lazy(() => import('./pages/Exercises'))
+const Students = lazy(() => import('./pages/Students'))
+const TeamAccess = lazy(() => import('./pages/Team').then((m) => ({ default: m.TeamAccess })))
+const Week = lazy(() => import('./pages/Week'))
 
 /** Exige sesión y perfil cargado; si no hay sesión, manda a Entrar. */
 function RequireSession() {
@@ -63,6 +66,7 @@ const STAFF: Role[] = ['coach', 'head_coach']
 
 export function AppRoutes() {
   return (
+    <Suspense fallback={<Loading />}>
     <Routes>
       <Route path="/entrar" element={<Login />} />
       <Route path="/crear-cuenta" element={<Signup />} />
@@ -90,6 +94,7 @@ export function AppRoutes() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }
 

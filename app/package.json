@@ -15,7 +15,8 @@
     "e2e:ejercicios": "node e2e/ejercicios.mjs",
     "e2e:planeador": "node e2e/planeador.mjs",
     "e2e:alumno": "node e2e/alumno.mjs",
-    "e2e:alumnos": "node e2e/alumnos.mjs"
+    "e2e:alumnos": "node e2e/alumnos.mjs",
+    "e2e:instalable": "node e2e/instalable.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

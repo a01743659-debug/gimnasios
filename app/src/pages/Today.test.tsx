@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { DayFull } from '../lib/api'
@@ -30,6 +30,7 @@ function open(path = '/hoy') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   api.teamToday.mockResolvedValue('2026-12-14')
   api.getMyDay.mockResolvedValue(day())
   api.getMySession.mockResolvedValue(null)
@@ -129,4 +130,37 @@ test('entre semana sin rutina avisa que el coach aún no la publica', async () =
   api.getMyDay.mockResolvedValue(null)
   open()
   expect(await screen.findByText('Aún no hay rutina para hoy')).toBeInTheDocument()
+})
+
+test('sin señal muestra la última rutina guardada, en solo lectura', async () => {
+  api.getMySession.mockResolvedValue({ id: 's1', completed_at: null, checked: ['i1'], sets: [] })
+  open()
+  await screen.findByRole('heading', { name: 'Inferior' })
+  cleanup()
+  api.teamToday.mockRejectedValue(new Error('Failed to fetch'))
+  open()
+  expect(await screen.findByText(/Sin conexión: estás viendo la última versión guardada/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Inferior' })).toBeInTheDocument()
+  const press = screen.getByRole('button', { name: 'Marcar Press de pecho' })
+  expect(press).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Marcar Sentadilla' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: /Sentadilla.*3 series/ }))
+  expect(screen.getByLabelText('Peso (kg) serie 1')).toHaveAttribute('readonly')
+  expect(screen.queryByRole('button', { name: /Hecho/ })).not.toBeInTheDocument()
+  expect(api.setItemChecked).not.toHaveBeenCalled()
+})
+
+test('sin señal y sin copia guardada avisa el error', async () => {
+  api.teamToday.mockRejectedValue(new Error('Failed to fetch'))
+  open()
+  expect(await screen.findByText('No se pudo cargar tu rutina')).toBeInTheDocument()
+})
+
+test('un error del servidor (no de señal) no muestra la copia guardada', async () => {
+  open()
+  await screen.findByRole('heading', { name: 'Inferior' })
+  cleanup()
+  api.teamToday.mockRejectedValue(new Error('permission denied'))
+  open()
+  expect(await screen.findByText('No se pudo cargar tu rutina')).toBeInTheDocument()
 })
