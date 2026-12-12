@@ -5,6 +5,7 @@ import { homeFor } from './lib/access'
 import type { Role } from './lib/types'
 import Admin from './pages/Admin'
 import { ForgotPassword, Login, NewPassword, Signup } from './pages/Auth'
+import DayEditor from './pages/DayEditor'
 import Exercises from './pages/Exercises'
 import Join from './pages/Join'
 import NoAccess from './pages/NoAccess'
@@ -13,6 +14,7 @@ import Profile from './pages/Profile'
 import { CoachShell, StudentShell } from './pages/Shells'
 import Soon from './pages/Soon'
 import { TeamAccess } from './pages/Team'
+import Week from './pages/Week'
 import { ErrorState, Loading, PageTitle } from './ui/ui'
 
 /** Exige sesión y perfil cargado; si no hay sesión, manda a Entrar. */
@@ -73,7 +75,8 @@ export function AppRoutes() {
         <Route element={<RoleShell />}>
           <Route path="/hoy" element={<Only roles={['student']}><Soon title="Rutina de hoy" /></Only>} />
           <Route path="/historial" element={<Only roles={['student']}><Soon title="Historial" /></Only>} />
-          <Route path="/semana" element={<Only roles={STAFF}><Soon title="Semana" /></Only>} />
+          <Route path="/semana" element={<Only roles={STAFF}><Week /></Only>} />
+          <Route path="/semana/dia/:id" element={<Only roles={STAFF}><DayEditor /></Only>} />
           <Route path="/ejercicios" element={<Only roles={STAFF}><Exercises /></Only>} />
           <Route path="/alumnos" element={<Only roles={STAFF}><Soon title="Alumnos" /></Only>} />
           <Route path="/equipo" element={<Only roles={['head_coach']}><HeadCoachTeam /></Only>} />

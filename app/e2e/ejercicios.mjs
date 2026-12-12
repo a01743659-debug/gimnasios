@@ -2,56 +2,13 @@
 // Uso: VIDEO_FILE=/ruta/a/un/video.mp4 npm run e2e:ejercicios   (con supabase y `npm run dev -- --port 5180` arriba)
 // Recorre: el coach crea un ejercicio → sube un video (se comprime en el navegador) → lo reproduce →
 // su alumna puede pedir el video y los de otro equipo no → el coach archiva el ejercicio.
-import { execSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { createClient } from '@supabase/supabase-js'
-// Playwright viene preinstalado en la máquina (no en package.json): se carga con require.
-const { chromium } = createRequire(import.meta.url)('playwright')
+import { chromium, PASS, service, ok, done, expect, user, call, team, SHOTS, APP } from './lib.mjs'
 
-const APP = process.env.APP_URL ?? 'http://localhost:5180'
 const VIDEO = process.env.VIDEO_FILE
 if (!VIDEO) throw new Error('Falta VIDEO_FILE (un video de 10-30 s)')
-const SHOTS = process.env.SHOTS_DIR ?? 'e2e/capturas'
-mkdirSync(SHOTS, { recursive: true })
-const status = JSON.parse(execSync('npx supabase status -o json', { cwd: '..', stdio: ['ignore', 'pipe', 'ignore'] }).toString())
-const service = createClient(status.API_URL, status.SERVICE_ROLE_KEY, { auth: { persistSession: false } })
-const PASS = 'Prueba-123456'
-const run = Date.now().toString(36)
-let step = 0
-const ok = (msg) => console.log(`✓ ${++step}. ${msg}`)
-function expect(cond, msg) { if (!cond) throw new Error(`FALLÓ: ${msg}`) }
-
-async function user(who, name) {
-  const email = `${who}-${run}@prueba.local`
-  const { data, error } = await service.auth.admin.createUser({ email, password: PASS, email_confirm: true, user_metadata: { full_name: name } })
-  if (error) throw error
-  const client = createClient(status.API_URL, status.ANON_KEY, { auth: { persistSession: false } })
-  const s = await client.auth.signInWithPassword({ email, password: PASS })
-  if (s.error) throw s.error
-  return { id: data.user.id, email, client }
-}
-async function call(u, fn, args) {
-  const { data, error } = await u.client.rpc(fn, args)
-  if (error || data?.ok === false) throw new Error(`${fn}: ${error?.message ?? data.error}`)
-  return data
-}
 
 const browser = await chromium.launch()
 try {
-  // Equipo armado por la API: admin → head coach → coach con una alumna.
-  async function team(label) {
-    const admin = await user(`admin-${label}`, 'Admin')
-    await service.from('profiles').update({ role: 'admin' }).eq('id', admin.id)
-    const t = await call(admin, 'create_team', { p_name: `Equipo ${label} ${run}` })
-    const head = await user(`head-${label}`, 'Head'); await call(head, 'redeem_code', { p_code: t.head_code })
-    const coach = await user(`coach-${label}`, `Coach ${label}`)
-    await call(coach, 'redeem_code', { p_code: await call(head, 'create_staff_invite', {}) })
-    const { data: codes } = await coach.client.from('group_codes').select('group_code, code')
-    const student = await user(`alumna-${label}`, `Alumna ${label}`)
-    await call(student, 'redeem_code', { p_code: codes.find((c) => c.group_code === 'A').code })
-    return { coach, student }
-  }
   const mine = await team('uno')
   const other = await team('dos')
   ok('equipos de prueba listos')
@@ -106,7 +63,7 @@ try {
   await page.getByText('Aún no tienes ejercicios').waitFor()
   ok('archivó el ejercicio y desapareció de la lista')
 
-  console.log(`\nTODO BIEN: ${step} pasos. Capturas en ${SHOTS}/`)
+  done()
 } catch (e) {
   console.error(e)
   process.exitCode = 1

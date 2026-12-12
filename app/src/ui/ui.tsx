@@ -1,5 +1,5 @@
 // Piezas de interfaz compartidas. Colores y tamaños: docs/diseno.md, "Guía visual".
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { GROUP_LABEL, type Group } from '../lib/types'
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
@@ -144,5 +144,38 @@ export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactN
       <h1 className="font-display text-3xl font-bold leading-tight">{children}</h1>
       {sub && <p className="text-muted mt-1">{sub}</p>}
     </header>
+  )
+}
+
+/** Ventana encima de la página (para elegir qué copiar, etc.). */
+export function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const d = ref.current
+    if (d && open && !d.open && typeof d.showModal === 'function') d.showModal()
+  }, [open])
+  if (!open) return null
+  return (
+    <dialog ref={ref} open={typeof HTMLDialogElement.prototype.showModal !== 'function' ? true : undefined}
+      onCancel={(e) => { e.preventDefault(); onClose() }} aria-labelledby={titleId}
+      className="m-auto rounded-2xl p-5 max-w-md w-[calc(100%-2rem)] backdrop:bg-black/40">
+      <div className="flex justify-between items-center gap-3 mb-4">
+        <h2 id={titleId} className="font-display text-xl font-bold">{title}</h2>
+        <Button variant="ghost" onClick={onClose}>Cerrar</Button>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+
+/** Lista desplegable con etiqueta, del mismo estilo que Field. */
+export function Select({ label, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">{label}</label>
+      <select id={id} {...rest} className="min-h-11 px-3 rounded-xl border border-line bg-white text-[16px]">{children}</select>
+    </div>
   )
 }
