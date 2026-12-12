@@ -5,6 +5,7 @@ import { homeFor } from './lib/access'
 import type { Role } from './lib/types'
 import Admin from './pages/Admin'
 import { ForgotPassword, Login, NewPassword, Signup } from './pages/Auth'
+import Exercises from './pages/Exercises'
 import Join from './pages/Join'
 import NoAccess from './pages/NoAccess'
 import Privacy from './pages/Privacy'
@@ -73,7 +74,7 @@ export function AppRoutes() {
           <Route path="/hoy" element={<Only roles={['student']}><Soon title="Rutina de hoy" /></Only>} />
           <Route path="/historial" element={<Only roles={['student']}><Soon title="Historial" /></Only>} />
           <Route path="/semana" element={<Only roles={STAFF}><Soon title="Semana" /></Only>} />
-          <Route path="/ejercicios" element={<Only roles={STAFF}><Soon title="Banco de ejercicios" /></Only>} />
+          <Route path="/ejercicios" element={<Only roles={STAFF}><Exercises /></Only>} />
           <Route path="/alumnos" element={<Only roles={STAFF}><Soon title="Alumnos" /></Only>} />
           <Route path="/equipo" element={<Only roles={['head_coach']}><HeadCoachTeam /></Only>} />
           <Route path="/perfil" element={<Profile />} />

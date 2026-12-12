@@ -12,7 +12,7 @@ import { planVideo, type VideoPlan } from './videoPlan'
 
 /** Lado corto del video de salida, en píxeles (~720p: se ve bien la técnica). */
 const SHORT_SIDE = 720
-/** ~0.9 Mbps → unos 3.4 MB por cada 30 s. */
+/** ~1.2 Mbps → unos 3 MB por cada 20 s (medido con un clip de 1080×1920). */
 const BITRATE = 1_200_000
 
 export type PreparedVideo =
