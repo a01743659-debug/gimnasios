@@ -85,7 +85,28 @@ with coach as (
   ('Bicicleta estática', 'time'),
   ('Remo en ergómetro', 'distance'),
   ('Correr', 'distance'),
-  ('Elíptica', 'time')
+  ('Elíptica', 'time'),
+  -- De las rutinas del coach (con sus nombres)
+  ('Desplante estático', 'reps'),
+  ('Desplante corto', 'reps'),
+  ('Joggings B', 'time'),
+  ('PA salto PT', 'reps'),
+  ('Cangrejo toco pie', 'reps'),
+  ('Prensa abierta', 'weight_reps'),
+  ('Salto escuadra', 'reps'),
+  ('Silla eléctrica', 'time'),
+  ('Changos', 'reps'),
+  ('Abs elevo rodillas', 'reps'),
+  ('Rusos', 'reps'),
+  ('Bíceps pared', 'weight_reps'),
+  ('Bíceps 21', 'weight_reps'),
+  ('Pecho negativo polea', 'weight_reps'),
+  ('Abducción frontal alternada', 'weight_reps'),
+  ('Curl concentrado', 'weight_reps'),
+  ('Plancha invertida', 'time'),
+  ('2 desplantes + sentadilla', 'weight_reps'),
+  ('Sentadilla sumo', 'weight_reps'),
+  ('Pelvis una pierna', 'reps')
 )
 insert into public.exercises (coach_id, name, measure)
 select coach.id, l.name, l.measure::public.measure
