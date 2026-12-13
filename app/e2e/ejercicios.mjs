@@ -21,23 +21,24 @@ try {
   await page.getByRole('button', { name: 'Entrar' }).click()
   await page.waitForURL('**/semana')
   await page.getByRole('link', { name: 'Ejercicios' }).click()
-  await page.getByText('Aún no tienes ejercicios').waitFor()
-  ok('el coach abre su banco vacío')
+  await page.getByRole('heading', { name: 'Sentadilla con barra' }).waitFor()
+  ok('el coach nuevo ya trae el banco de ejercicios de inicio')
 
   await page.getByRole('button', { name: 'Nuevo ejercicio' }).click()
-  await page.getByLabel('Nombre').fill('Sentadilla goblet')
+  await page.getByLabel('Nombre').fill('Sentadilla con pausa')
   await page.getByLabel('¿Cómo se mide?').selectOption('weight_reps')
   await page.getByLabel('Indicaciones (opcional)').fill('Espalda recta, baja hasta paralelo')
   await page.getByRole('button', { name: 'Guardar' }).click()
-  await page.getByRole('heading', { name: 'Sentadilla goblet' }).waitFor()
-  ok('creó "Sentadilla goblet"')
+  await page.getByRole('heading', { name: 'Sentadilla con pausa' }).waitFor()
+  ok('creó "Sentadilla con pausa"')
 
+  await page.getByText('Subir video', { exact: true }).waitFor()
   await page.getByLabel('Subir video').setInputFiles(VIDEO)
   await page.getByText(/Video guardado ✓/).waitFor({ timeout: 120000 })
   const savedText = await page.getByText(/Video guardado ✓/).textContent()
   ok(`subió el video: ${savedText.trim()}`)
 
-  const { data: ex } = await service.from('exercises').select('id, video_path, video_bytes').eq('coach_id', mine.coach.id).single()
+  const { data: ex } = await service.from('exercises').select('id, video_path, video_bytes').eq('coach_id', mine.coach.id).eq('name', 'Sentadilla con pausa').single()
   expect(ex.video_path?.startsWith(`${mine.coach.id}/`) && ex.video_bytes > 0, 'el ejercicio guarda ruta y tamaño del video')
   await page.getByRole('button', { name: 'Ver video' }).click()
   const duration = await page.locator('video').evaluate((v) => new Promise((res, rej) => {
@@ -60,7 +61,7 @@ try {
 
   await page.getByRole('button', { name: 'Archivar' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Archivar' }).click()
-  await page.getByText('Aún no tienes ejercicios').waitFor()
+  await page.waitForFunction(() => ![...document.querySelectorAll('h3')].some((h) => h.textContent === 'Sentadilla con pausa'))
   ok('archivó el ejercicio y desapareció de la lista')
 
   done()

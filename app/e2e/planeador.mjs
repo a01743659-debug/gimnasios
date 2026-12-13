@@ -31,10 +31,10 @@ try {
   await page.getByText('Cambios guardados ✓').waitFor()
   ok('creó la rutina del lunes y le puso título')
 
-  await page.getByLabel('Añadir a').selectOption({ label: 'Principal' })
-  await page.getByRole('button', { name: 'Añadir Sentadilla' }).click()
+  await page.getByLabel('Añadir a', { exact: true }).selectOption({ label: 'Principal' })
+  await page.getByRole('button', { name: 'Añadir Sentadilla', exact: true }).click()
   await page.getByRole('region', { name: 'Principal' }).getByText('Sentadilla').waitFor()
-  await page.getByRole('button', { name: 'Añadir Press de pecho' }).click()
+  await page.getByRole('button', { name: 'Añadir Press de pecho', exact: true }).click()
   await page.getByLabel('Series de Press de pecho').waitFor()
   await page.getByLabel('Series de Press de pecho').fill('4')
   await page.getByLabel('Series de Press de pecho').press('Tab')

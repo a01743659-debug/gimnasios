@@ -1,11 +1,11 @@
--- Banco de ejercicios clásicos. Pégalo en Supabase → SQL Editor y presiona Run.
--- Cambia el correo de abajo por el del COACH que recibirá los ejercicios (debe tener rol coach o head_coach).
--- Se puede correr varias veces: no duplica ejercicios que ya tengan el mismo nombre.
-with coach as (
-  select p.id from public.profiles p join auth.users u on u.id = p.id
-  where lower(u.email) = lower('CORREO_DEL_COACH@ejemplo.com')
-), lista(name, measure) as (values
-  -- Pecho
+-- Ejercicios de inicio: todo coach o head coach recibe su propia copia del banco clásico
+-- (más los de las rutinas del coach) en cuanto su cuenta pasa a ser de staff.
+create table private.default_exercises (
+  name text primary key,
+  measure public.measure not null
+);
+
+insert into private.default_exercises (name, measure) values
   ('Press de banca con barra', 'weight_reps'),
   ('Press de banca inclinado con barra', 'weight_reps'),
   ('Press con mancuernas plano', 'weight_reps'),
@@ -15,7 +15,6 @@ with coach as (
   ('Press en máquina de pecho', 'weight_reps'),
   ('Fondos en paralelas', 'reps'),
   ('Lagartijas', 'reps'),
-  -- Espalda
   ('Dominadas', 'reps'),
   ('Jalón al pecho', 'weight_reps'),
   ('Remo con barra', 'weight_reps'),
@@ -25,7 +24,6 @@ with coach as (
   ('Peso muerto', 'weight_reps'),
   ('Pullover en polea', 'weight_reps'),
   ('Hiperextensiones', 'reps'),
-  -- Hombro
   ('Press militar con barra', 'weight_reps'),
   ('Press de hombro con mancuernas', 'weight_reps'),
   ('Elevaciones laterales', 'weight_reps'),
@@ -33,7 +31,6 @@ with coach as (
   ('Pájaros (deltoide posterior)', 'weight_reps'),
   ('Face pull', 'weight_reps'),
   ('Encogimientos (trapecio)', 'weight_reps'),
-  -- Brazos
   ('Curl con barra', 'weight_reps'),
   ('Curl con mancuernas', 'weight_reps'),
   ('Curl martillo', 'weight_reps'),
@@ -44,7 +41,6 @@ with coach as (
   ('Extensión de tríceps tras nuca', 'weight_reps'),
   ('Patada de tríceps', 'weight_reps'),
   ('Fondos en banco', 'reps'),
-  -- Pierna
   ('Sentadilla con barra', 'weight_reps'),
   ('Sentadilla frontal', 'weight_reps'),
   ('Sentadilla goblet', 'weight_reps'),
@@ -64,7 +60,6 @@ with coach as (
   ('Elevación de talones de pie', 'weight_reps'),
   ('Elevación de talones sentado', 'weight_reps'),
   ('Step up al cajón', 'reps'),
-  -- Abdomen
   ('Plancha', 'time'),
   ('Plancha lateral', 'time'),
   ('Crunch abdominal', 'reps'),
@@ -74,7 +69,6 @@ with coach as (
   ('Rueda abdominal', 'reps'),
   ('Mountain climbers', 'time'),
   ('Dead bug', 'reps'),
-  -- Cardio y funcional
   ('Burpees', 'reps'),
   ('Jumping jacks', 'time'),
   ('Saltar la cuerda', 'time'),
@@ -86,7 +80,6 @@ with coach as (
   ('Remo en ergómetro', 'distance'),
   ('Correr', 'distance'),
   ('Elíptica', 'time'),
-  -- De las rutinas del coach (con sus nombres)
   ('Desplante estático', 'reps'),
   ('Desplante corto', 'reps'),
   ('Joggings B', 'time'),
@@ -106,12 +99,31 @@ with coach as (
   ('Plancha invertida', 'time'),
   ('2 desplantes + sentadilla', 'weight_reps'),
   ('Sentadilla sumo', 'weight_reps'),
-  ('Pelvis una pierna', 'reps')
-)
-insert into public.exercises (coach_id, name, measure)
-select coach.id, l.name, l.measure::public.measure
-from coach, lista l
-where not exists (
-  select 1 from public.exercises e
-  where e.coach_id = coach.id and lower(e.name) = lower(l.name)
-);
+  ('Pelvis una pierna', 'reps');
+
+-- Copia los ejercicios de inicio que el coach aún no tenga (mismo nombre, sin importar mayúsculas).
+create function private.give_default_exercises(p_coach uuid) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.exercises (coach_id, name, measure)
+  select p_coach, d.name, d.measure from private.default_exercises d
+  where not exists (select 1 from public.exercises e where e.coach_id = p_coach and lower(e.name) = lower(d.name))
+$$;
+revoke all on function private.give_default_exercises(uuid) from public, anon, authenticated;
+
+create function private.on_became_staff() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.role in ('coach', 'head_coach')
+     and (tg_op = 'INSERT' or old.role not in ('coach', 'head_coach')) then
+    perform private.give_default_exercises(new.id);
+  end if;
+  return new;
+end $$;
+revoke all on function private.on_became_staff() from public, anon, authenticated;
+
+create trigger give_default_exercises
+  after insert or update of role on public.profiles
+  for each row execute function private.on_became_staff();
+
+-- Los coaches que ya existen también los reciben.
+select private.give_default_exercises(id) from public.profiles where role in ('coach', 'head_coach');
