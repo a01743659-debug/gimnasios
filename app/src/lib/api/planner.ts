@@ -9,7 +9,9 @@ export type DayItem = {
   reps: string; rest_sec: number | null; notes: string; archived: boolean
   exercise: { name: string; measure: Measure; video_path: string | null; notes: string }
 }
-export type DayBlock = { id: string; name: string; position: number; items: DayItem[] }
+/** Temporizador del bloque: segundos de trabajo y descanso por ejercicio, y vueltas. Vacío = sin temporizador. */
+export type BlockTimer = { timer_work_sec: number | null; timer_rest_sec: number; timer_rounds: number | null }
+export type DayBlock = BlockTimer & { id: string; name: string; position: number; items: DayItem[] }
 export type DayFull = { id: string; coach_id: string; group_code: Group; day: string; title: string; notes: string; blocks: DayBlock[] }
 
 export const DEFAULT_BLOCKS = ['Calentamiento', 'Principal', 'Cierre']
@@ -41,7 +43,7 @@ export async function createDay(group: Group, day: string): Promise<string> {
 }
 
 const ITEM_COLS = 'id, block_id, exercise_id, position, sets, reps, rest_sec, notes, archived, exercise:exercises(name, measure, video_path, notes)'
-const DAY_TREE = `id, coach_id, group_code, day, title, notes, blocks:routine_blocks(id, name, position, items:routine_items(${ITEM_COLS}))`
+const DAY_TREE = `id, coach_id, group_code, day, title, notes, blocks:routine_blocks(id, name, position, timer_work_sec, timer_rest_sec, timer_rounds, items:routine_items(${ITEM_COLS}))`
 
 /** Un día con sus bloques y ejercicios en orden; `keep` decide qué ejercicios archivados se muestran. */
 export async function fetchDayTree(id: string, keep: (item: DayItem) => boolean): Promise<DayFull | null> {
@@ -70,12 +72,16 @@ export async function deleteDay(id: string) {
 }
 
 export async function addBlock(dayId: string, name: string, position: number): Promise<DayBlock> {
-  const b = check(await supabase.from('routine_blocks').insert({ routine_day_id: dayId, name: name.trim(), position }).select('id, name, position').single()) as { id: string; name: string; position: number }
+  const b = check(await supabase.from('routine_blocks').insert({ routine_day_id: dayId, name: name.trim(), position }).select('id, name, position, timer_work_sec, timer_rest_sec, timer_rounds').single()) as Omit<DayBlock, 'items'>
   return { ...b, items: [] }
 }
 
 export async function renameBlock(id: string, name: string) {
   check(await supabase.from('routine_blocks').update({ name: name.trim() }).eq('id', id))
+}
+
+export async function setBlockTimer(id: string, timer: BlockTimer) {
+  check(await supabase.from('routine_blocks').update(timer).eq('id', id))
 }
 
 export async function deleteBlock(id: string) {

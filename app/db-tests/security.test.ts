@@ -238,6 +238,22 @@ describe('copiar día y semana', () => {
     expect(await rpcError(coach, 'copy_week', { p_group: 'C', p_from_monday: '2027-01-04', p_to_monday: '2027-01-11', p_to_group: 'C' })).toMatch(/ya tiene/i)
   })
 
+  test('el temporizador del bloque se guarda, se valida y se copia con el día', async () => {
+    const coach = (await buildTeam('Temporizador')).coach
+    const src = await makeDay(coach, 'A', '2027-03-01')
+    const set = await coach.client.from('routine_blocks').update({ timer_work_sec: 15, timer_rest_sec: 0, timer_rounds: 3 }).eq('id', src.blockId)
+    expect(set.error).toBeNull()
+    const half = await coach.client.from('routine_blocks').update({ timer_rounds: null }).eq('id', src.blockId)
+    expect(half.error).not.toBeNull()
+    const tooLong = await coach.client.from('routine_blocks').update({ timer_work_sec: 9999 }).eq('id', src.blockId)
+    expect(tooLong.error).not.toBeNull()
+    const foreign = await other.coach.client.from('routine_blocks').update({ timer_work_sec: 30 }).eq('id', src.blockId).select('id')
+    expect(foreign.data ?? []).toHaveLength(0)
+    const copyId = await rpc<string>(coach, 'copy_day', { p_day_id: src.dayId, p_to_day: '2027-03-02', p_to_group: 'A' })
+    const copy = await coach.client.from('routine_blocks').select('timer_work_sec, timer_rest_sec, timer_rounds').eq('routine_day_id', copyId).single()
+    expect(copy.data).toEqual({ timer_work_sec: 15, timer_rest_sec: 0, timer_rounds: 3 })
+  })
+
   test('no se puede copiar la rutina de otro coach', async () => {
     const o = await makeDay(other.coach, 'B', '2027-02-01')
     expect(await rpcError(t.coach, 'copy_day', { p_day_id: o.dayId, p_to_day: '2027-02-02', p_to_group: 'B' })).toMatch(/no encontrado|permiso/i)

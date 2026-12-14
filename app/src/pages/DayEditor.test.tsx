@@ -16,11 +16,12 @@ const item = (id: string, ex: Exercise, position: number) => ({
   id, block_id: 'b2', exercise_id: ex.id, position, sets: 4, reps: '6', rest_sec: 120, notes: '', archived: false,
   exercise: { name: ex.name, measure: ex.measure, video_path: ex.video_path, notes: '' },
 })
+const NO_TIMER = { timer_work_sec: null, timer_rest_sec: 0, timer_rounds: null }
 const day = (): DayFull => ({
   id: 'd1', coach_id: 'c', group_code: 'A', day: '2026-12-14', title: 'Inferior', notes: '',
   blocks: [
-    { id: 'b1', name: 'Calentamiento', position: 0, items: [] },
-    { id: 'b2', name: 'Principal', position: 1, items: [item('i1', squat, 0)] },
+    { id: 'b1', name: 'Calentamiento', position: 0, ...NO_TIMER, items: [] },
+    { id: 'b2', name: 'Principal', position: 1, ...NO_TIMER, items: [item('i1', squat, 0)] },
   ],
 })
 

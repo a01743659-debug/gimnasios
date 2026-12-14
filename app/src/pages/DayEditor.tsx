@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  addBlock, addItem, deleteBlock, deleteDay, friendly, getDay, listExercises, removeItem, renameBlock, updateDay, updateItem,
+  addBlock, addItem, deleteBlock, deleteDay, friendly, getDay, listExercises, removeItem, renameBlock, setBlockTimer, updateDay, updateItem,
   type DayBlock, type DayFull, type DayItem, type Exercise,
 } from '../lib/api'
 import { dayLabel, mondayOf } from '../lib/dates'
 import { GROUP_LABEL, MEASURE_LABEL } from '../lib/types'
 import { useSaver } from '../lib/useSaver'
+import { timerSummary } from '../lib/timer'
+import { BlockTimerModal } from './BlockTimerModal'
 import { SaveRejected, SaveStatusPill } from '../ui/SaveStatusPill'
 import { Alert, Button, Card, ConfirmDialog, ErrorState, Field, Loading, Pill, Select } from '../ui/ui'
 
@@ -29,6 +31,7 @@ export default function DayEditor() {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [blockToDelete, setBlockToDelete] = useState<DayBlock | null>(null)
+  const [timerBlock, setTimerBlock] = useState<DayBlock | null>(null)
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -104,8 +107,12 @@ export default function DayEditor() {
             <section key={block.id} aria-label={block.name}>
               <Card className="flex flex-col gap-3">
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <h2 className="font-display text-xl font-bold">{block.name}</h2>
-                  <div className="flex gap-1">
+                  <div className="min-w-0">
+                    <h2 className="font-display text-xl font-bold">{block.name}</h2>
+                    {timerSummary(block) && <p className="text-[14px] text-muted">⏱ {timerSummary(block)}</p>}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    <Button variant="ghost" onClick={() => setTimerBlock(block)}>Temporizador</Button>
                     <Button variant="ghost" onClick={() => {
                       const name = window.prompt('Nuevo nombre del bloque', block.name)?.trim()
                       if (name && name !== block.name) persist(async () => { await renameBlock(block.id, name); patchBlocks((bs) => bs.map((b) => (b.id === block.id ? { ...b, name } : b))) })
@@ -189,6 +196,13 @@ export default function DayEditor() {
           setDeleting(true)
           try { await deleteDay(day.id); back() } catch (e) { setConfirmDelete(false); setDeleteError(friendly(e)) } finally { setDeleting(false) }
         }} />
+      {timerBlock && (
+        <BlockTimerModal block={timerBlock} onClose={() => setTimerBlock(null)} onSave={(t) => {
+          const id = timerBlock.id
+          setTimerBlock(null)
+          persist(async () => { await setBlockTimer(id, t); patchBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, ...t } : b))) }, `${id}:temporizador`)
+        }} />
+      )}
       <ConfirmDialog open={!!blockToDelete} title={`¿Quitar el bloque "${blockToDelete?.name}"?`}
         message="Se quitan también sus ejercicios de este día." confirmLabel="Quitar bloque"
         onCancel={() => setBlockToDelete(null)}

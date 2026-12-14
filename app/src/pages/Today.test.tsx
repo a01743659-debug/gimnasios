@@ -15,9 +15,10 @@ const item = (id: string, name: string, position: number, sets = 3, reps = '10')
   id, block_id: 'b1', exercise_id: `x-${id}`, position, sets, reps, rest_sec: 90, notes: '', archived: false,
   exercise: { name, measure: 'weight_reps' as const, video_path: null, notes: '' },
 })
+const NO_TIMER = { timer_work_sec: null, timer_rest_sec: 0, timer_rounds: null }
 const day = (): DayFull => ({
   id: 'd1', coach_id: 'c', group_code: 'A', day: '2026-12-14', title: 'Inferior', notes: '',
-  blocks: [{ id: 'b1', name: 'Principal', position: 0, items: [item('i1', 'Press de pecho', 0), item('i2', 'Sentadilla', 1)] }],
+  blocks: [{ id: 'b1', name: 'Principal', position: 0, ...NO_TIMER, items: [item('i1', 'Press de pecho', 0), item('i2', 'Sentadilla', 1)] }],
 })
 
 function open(path = '/hoy') {
@@ -47,6 +48,23 @@ test('muestra la rutina de hoy con la indicación y lo que hizo la última vez',
   expect(screen.getAllByText('3 series × 10 · descanso 90 s')).toHaveLength(2)
   expect(screen.getByText('Última vez: 40 kg × 10')).toBeInTheDocument()
   expect(api.lastTimeByExercise).toHaveBeenCalledWith('alumna-1', ['x-i1', 'x-i2'], undefined)
+})
+
+test('un bloque con temporizador lo ofrece y abre la cuenta regresiva con sus ejercicios', async () => {
+  open()
+  await screen.findByRole('heading', { name: 'Inferior' })
+  expect(screen.queryByRole('button', { name: /Iniciar temporizador/ })).toBeNull()
+  cleanup()
+  api.getMyDay.mockResolvedValue({ ...day(), blocks: day().blocks.map((b) => ({ ...b, timer_work_sec: 15, timer_rest_sec: 0, timer_rounds: 3 })) })
+  open()
+  expect(await screen.findByText('15 s × 3 vueltas')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /Iniciar temporizador/ }))
+  const timer = screen.getByRole('dialog', { name: 'Temporizador: Principal' })
+  expect(within(timer).getByText('Prepárate')).toBeInTheDocument()
+  expect(within(timer).getByText('Press de pecho')).toBeInTheDocument()
+  expect(within(timer).getByText('1/3')).toBeInTheDocument()
+  await userEvent.click(within(timer).getByRole('button', { name: 'Cerrar' }))
+  expect(screen.queryByRole('dialog', { name: /Temporizador/ })).toBeNull()
 })
 
 test('marcar todo completa la sesión, creándola una sola vez', async () => {

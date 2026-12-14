@@ -6,12 +6,14 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import {
   completeSession, friendly, getMyDay, getMySession, lastTimeByExercise, saveSet, setItemChecked, startSession,
-  teamToday, type DayFull, type SetLog, type SetValues,
+  teamToday, type DayBlock, type DayFull, type SetLog, type SetValues,
 } from '../lib/api'
 import { dayLabel, weekdayName } from '../lib/dates'
 import { isOffline, recall, remember } from '../lib/offline'
 import { useSaver, type SaveStatus } from '../lib/useSaver'
+import { timerSummary } from '../lib/timer'
 import { formatLast, prescription } from '../lib/workout'
+import { IntervalTimer } from '../ui/IntervalTimer'
 import { SaveRejected, SaveStatusPill } from '../ui/SaveStatusPill'
 import { Alert, Button, EmptyState, ErrorState, Loading, Modal } from '../ui/ui'
 import { ExerciseView } from './ExerciseView'
@@ -29,6 +31,7 @@ export default function Today() {
   const [session, setSession] = useState<Session>({ id: null, completed_at: null, checked: new Set(), sets: [] })
   const [error, setError] = useState<string | null>(null)
   const [confirmFinish, setConfirmFinish] = useState(false)
+  const [timerBlock, setTimerBlock] = useState<DayBlock | null>(null)
   /** true cuando no hay señal y se muestra la última copia guardada (solo lectura). */
   const [offline, setOffline] = useState(false)
   const saver = useSaver()
@@ -142,7 +145,13 @@ export default function Today() {
         : <p className="text-muted" aria-live="polite">{doneCount} de {items.length} ejercicios hechos</p>}
       {day.blocks.filter((b) => b.items.length).map((b) => (
         <section key={b.id} aria-label={b.name} className="flex flex-col gap-2">
-          <h2 className="font-display text-lg font-bold">{b.name}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold">{b.name}</h2>
+            {b.timer_work_sec != null && b.timer_rounds != null && (
+              <Button variant="secondary" onClick={() => setTimerBlock(b)}>⏱ Iniciar temporizador</Button>
+            )}
+          </div>
+          {timerSummary(b) && <p className="text-[14px] text-muted -mt-1">{timerSummary(b)}</p>}
           <ul className="flex flex-col gap-2">
             {b.items.map((it) => {
               const done = session.checked.has(it.id)
@@ -168,6 +177,11 @@ export default function Today() {
       ))}
       {!session.completed_at && doneCount > 0 && !offline && (
         <Button variant="secondary" onClick={() => setConfirmFinish(true)}>Terminar sesión</Button>
+      )}
+      {timerBlock && timerBlock.timer_work_sec != null && timerBlock.timer_rounds != null && (
+        <IntervalTimer title={timerBlock.name} names={timerBlock.items.map((it) => it.exercise.name)}
+          config={{ work: timerBlock.timer_work_sec, rest: timerBlock.timer_rest_sec, rounds: timerBlock.timer_rounds }}
+          onClose={() => setTimerBlock(null)} />
       )}
       <Modal open={confirmFinish} title="¿Terminar la sesión?" onClose={() => setConfirmFinish(false)}>
         <div className="flex flex-col gap-4">
