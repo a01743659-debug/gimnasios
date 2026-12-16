@@ -3,10 +3,10 @@ export type TimerSound = 'countdown' | 'start' | 'rest' | 'finish'
 
 // Notas de cada sonido: [frecuencia en Hz, inicio en s, duración en s].
 const NOTES: Record<TimerSound, [number, number, number][]> = {
-  countdown: [[880, 0, 0.12]],                                       // 3, 2, 1: pitido corto
-  start: [[660, 0, 0.12], [990, 0.14, 0.3]],                         // empieza: dos tonos que suben
-  rest: [[740, 0, 0.18], [494, 0.2, 0.4]],                           // descanso: dos tonos que bajan
-  finish: [[523, 0, 0.15], [659, 0.16, 0.15], [784, 0.32, 0.15], [1047, 0.48, 0.6]], // terminado: melodía corta
+  countdown: [[1000, 0, 0.2]],                                       // 3, 2, 1: bip de reloj de gym
+  start: [[1500, 0, 0.75]],                                          // empieza: bip largo y agudo
+  rest: [[700, 0, 0.25], [700, 0.35, 0.25]],                         // descanso: dos bips graves
+  finish: [[1300, 0, 0.3], [1300, 0.4, 0.3], [1300, 0.8, 0.9]],     // terminado: alarma de 3 bips
 }
 const VIBRATION: Record<TimerSound, number | number[]> = { countdown: 60, start: 250, rest: [120, 80, 120], finish: [200, 100, 200, 100, 400] }
 
@@ -37,12 +37,15 @@ export function playSound(sound: TimerSound) {
   const t0 = ac.currentTime + 0.02
   for (const [freq, start, dur] of NOTES[sound]) {
     const osc = ac.createOscillator(), gain = ac.createGain()
-    osc.type = sound === 'rest' ? 'sine' : 'triangle'
+    osc.type = 'square'                                              // sonido de alarma
     osc.frequency.value = freq
     gain.gain.setValueAtTime(0.0001, t0 + start)
-    gain.gain.exponentialRampToValueAtTime(0.35, t0 + start + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.3, t0 + start + 0.005)
+    gain.gain.setValueAtTime(0.3, t0 + start + dur - 0.03)
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur)
-    osc.connect(gain); gain.connect(ac.destination)
+    // Filtro suave: suena fuerte como alarma pero sin chillar.
+    const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3500
+    osc.connect(soft); soft.connect(gain); gain.connect(ac.destination)
     osc.start(t0 + start); osc.stop(t0 + start + dur + 0.02)
   }
 }

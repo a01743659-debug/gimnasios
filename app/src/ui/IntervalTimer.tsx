@@ -78,7 +78,7 @@ export function IntervalTimer({ title, names, config, onClose }:
 
       <div className="flex-1 flex flex-col items-center justify-center gap-2 px-4 text-center" aria-live="polite">
         <p className="font-display text-2xl font-bold uppercase tracking-wide">{look.label}</p>
-        {!finished && <p className="font-display font-bold tabular-nums leading-none text-[28vw] sm:text-[160px]" aria-label="Tiempo restante">{clock(left)}</p>}
+        {!finished && <p className={`font-display font-bold tabular-nums leading-none ${clock(left).length > 4 ? 'text-[30vw]' : 'text-[38vw]'} sm:text-[260px]`} aria-label="Tiempo restante">{clock(left)}</p>}
         {!finished && <p className="text-3xl font-bold">{step.kind === 'rest' ? `Sigue: ${step.name}` : step.name}</p>}
         {finished && <p className="text-xl">Buen trabajo. Ya puedes marcar los ejercicios.</p>}
       </div>
