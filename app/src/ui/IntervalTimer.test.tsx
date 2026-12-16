@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { IntervalTimer } from './IntervalTimer'
+import { playSound } from '../lib/sounds'
 
-beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: false }))
+vi.mock('../lib/sounds', () => ({ playSound: vi.fn(), unlockAudio: vi.fn() }))
+
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: false }); vi.mocked(playSound).mockClear() })
 afterEach(() => vi.useRealTimers())
 
 const time = () => screen.getByLabelText('Tiempo restante').textContent
@@ -33,4 +36,12 @@ test('en pausa el tiempo no avanza', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   act(() => { vi.advanceTimersByTime(2200) })
   expect(time()).not.toBe(paused)
+})
+
+test('suena 3-2-1 antes de cada cambio, empieza, descanso y terminado', () => {
+  render(<IntervalTimer title="C" names={['JJ']} config={{ work: 5, rest: 5, rounds: 2 }} onClose={() => {}} />)
+  for (let i = 0; i < 4; i++) act(() => { vi.advanceTimersByTime(5200) })
+  const calls = vi.mocked(playSound).mock.calls.map((c) => c[0])
+  const c3 = ['countdown', 'countdown', 'countdown']
+  expect(calls).toEqual([...c3, 'start', ...c3, 'rest', ...c3, 'start', ...c3, 'finish'])
 })

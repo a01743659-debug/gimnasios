@@ -1,6 +1,7 @@
 // Pantalla completa del temporizador por intervalos (calentamientos, circuitos).
 // Cuenta con el reloj real (no con ticks), así no se atrasa si el celular frena la página.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { playSound, unlockAudio } from '../lib/sounds'
 import { buildSteps, clock, totalSeconds, type TimerConfig } from '../lib/timer'
 
 const LOOK = {
@@ -8,20 +9,6 @@ const LOOK = {
   work: { label: 'Trabajo', bg: 'bg-emerald-500', fg: 'text-ink' },
   rest: { label: 'Descanso', bg: 'bg-sky-700', fg: 'text-white' },
 } as const
-
-function beep(long = false) {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctx) return
-    const ctx = new Ctx(), osc = ctx.createOscillator(), gain = ctx.createGain()
-    osc.frequency.value = long ? 880 : 660
-    osc.connect(gain); gain.connect(ctx.destination)
-    gain.gain.value = 0.2
-    osc.start(); osc.stop(ctx.currentTime + (long ? 0.45 : 0.15))
-    osc.onended = () => void ctx.close()
-  } catch { /* sin audio: solo se ve */ }
-  navigator.vibrate?.(long ? 300 : 80)
-}
 
 export function IntervalTimer({ title, names, config, onClose }:
   { title: string; names: string[]; config: TimerConfig; onClose: () => void }) {
@@ -33,14 +20,18 @@ export function IntervalTimer({ title, names, config, onClose }:
   const lastBeep = useRef(-1)
   const finished = index >= steps.length
 
+  // Se abre con un toque: aprovecharlo para despertar el audio (iPhone solo deja sonar así).
+  useEffect(() => { unlockAudio() }, [])
+
   const goTo = useCallback((i: number) => {
     setIndex(i)
     const s = steps[i]
-    if (!s) { beep(true); return }
+    if (!s) { deadline.current = Infinity; playSound('finish'); return }
     setLeft(s.seconds)
     deadline.current = Date.now() + s.seconds * 1000
     lastBeep.current = -1
-    beep(true)
+    if (s.kind === 'work') playSound('start')
+    else if (s.kind === 'rest') playSound('rest')
   }, [steps])
 
   useEffect(() => {
@@ -49,7 +40,7 @@ export function IntervalTimer({ title, names, config, onClose }:
       const ms = deadline.current - Date.now()
       if (ms <= 0) { goTo(index + 1); return }
       const sec = Math.ceil(ms / 1000)
-      if (sec <= 3 && sec !== lastBeep.current) { lastBeep.current = sec; beep() }
+      if (sec <= 3 && sec !== lastBeep.current) { lastBeep.current = sec; playSound('countdown') }
       setLeft(ms / 1000)
     }, 200)
     return () => clearInterval(id)
@@ -65,7 +56,7 @@ export function IntervalTimer({ title, names, config, onClose }:
 
   function toggle() {
     if (running) setRunning(false)
-    else { deadline.current = Date.now() + left * 1000; setRunning(true) }
+    else { unlockAudio(); deadline.current = Date.now() + left * 1000; setRunning(true) }
   }
 
   const step = steps[index]
