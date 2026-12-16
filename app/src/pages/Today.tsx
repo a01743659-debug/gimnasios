@@ -2,6 +2,7 @@
 // al abrir uno se anotan las series y "Hecho · siguiente" lleva al que sigue.
 // Las marcas y pesos se guardan solos con aviso visible y reintento sin señal (plan L10).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { unlockAudio } from '../lib/sounds'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import {
@@ -148,7 +149,7 @@ export default function Today() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold">{b.name}</h2>
             {b.timer_work_sec != null && b.timer_rounds != null && (
-              <Button variant="secondary" onClick={() => setTimerBlock(b)}>⏱ Iniciar temporizador</Button>
+              <Button variant="secondary" onClick={() => { unlockAudio(); setTimerBlock(b) }}>⏱ Iniciar temporizador</Button>
             )}
           </div>
           {timerSummary(b) && <p className="text-[14px] text-muted -mt-1">{timerSummary(b)}</p>}

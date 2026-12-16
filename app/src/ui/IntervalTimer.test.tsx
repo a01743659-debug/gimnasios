@@ -45,3 +45,11 @@ test('suena 3-2-1 antes de cada cambio, empieza, descanso y terminado', () => {
   const c3 = ['countdown', 'countdown', 'countdown']
   expect(calls).toEqual([...c3, 'start', ...c3, 'rest', ...c3, 'start', ...c3, 'finish'])
 })
+
+test('aunque el celular vaya lento, "empieza" suena una sola vez por cambio', () => {
+  render(<IntervalTimer title="C" names={['JJ']} config={{ work: 5, rest: 0, rounds: 2 }} onClose={() => {}} />)
+  act(() => { vi.advanceTimersByTime(5800) })
+  const starts = vi.mocked(playSound).mock.calls.filter((c) => c[0] === 'start')
+  expect(starts).toHaveLength(1)
+  expect(screen.getByText('1/2')).toBeInTheDocument()
+})

@@ -18,12 +18,16 @@ export function IntervalTimer({ title, names, config, onClose }:
   const [running, setRunning] = useState(true)
   const deadline = useRef(Date.now() + left * 1000)
   const lastBeep = useRef(-1)
+  const indexRef = useRef(0)
   const finished = index >= steps.length
 
   // Se abre con un toque: aprovecharlo para despertar el audio (iPhone solo deja sonar así).
   useEffect(() => { unlockAudio() }, [])
 
   const goTo = useCallback((i: number) => {
+    // Evita que dos 'tics' seguidos avancen dos veces (y suenen doble).
+    if (i === indexRef.current && i !== 0) return
+    indexRef.current = i
     setIndex(i)
     const s = steps[i]
     if (!s) { deadline.current = Infinity; playSound('finish'); return }

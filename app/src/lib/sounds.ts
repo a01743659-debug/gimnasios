@@ -17,8 +17,15 @@ export function unlockAudio() {
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return null
-    ctx ??= new Ctx()
-    if (ctx.state === 'suspended') void ctx.resume()
+    if (!ctx) {
+      ctx = new Ctx()
+      // iPhone: un sonido mudo dentro del toque deja el audio desbloqueado para siempre.
+      const src = ctx.createBufferSource()
+      src.buffer = ctx.createBuffer(1, 1, 22050)
+      src.connect(ctx.destination); src.start(0)
+    }
+    // 'suspended' o 'interrupted' (iPhone tras bloquear pantalla o una llamada): despertarlo.
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
     return ctx
   } catch { return null }
 }
