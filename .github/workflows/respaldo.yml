@@ -21,6 +21,10 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL:-}" ]; then
+            echo "::error::Falta el secreto SUPABASE_DB_URL en GitHub (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
           mkdir -p respaldo
           fecha=$(date -u +%Y-%m-%d)
           # Tablas de la app (estructura y datos).
